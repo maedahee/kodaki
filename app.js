@@ -28,6 +28,7 @@ const profileVideo = document.querySelector("#profile-video");
 const profileCameraView = document.querySelector("#profile-camera-view");
 const profileCaptureButton = document.querySelector("#capture-profile-photo");
 const onboardingScreen = document.querySelector("#onboarding-screen");
+const profileBackButton = document.querySelector("#profile-back");
 const collageDialog = document.querySelector("#collage-dialog");
 const inviteDialog = document.querySelector("#invite-dialog");
 let toastTimer;
@@ -265,6 +266,7 @@ function showProfileStage(role, name = "", photo = null, skipWithoutPhoto = fals
   pendingProfileRole = role;
   pendingProfilePhoto = photo || null;
   skipProfilePhoto = skipWithoutPhoto;
+  profileBackButton.hidden = role === "guest" && hasDirectInvitation();
   document.querySelector("#profile-name").value = name;
   document.querySelector("#profile-kicker").textContent = role === "host" ? "YOUR HOST INTRODUCTION" : "YOUR LITTLE INTRODUCTION";
   document.querySelector("#profile-title").innerHTML = "First, <em>your name.</em>";

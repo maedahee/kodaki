@@ -374,6 +374,7 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 .role-choice strong { font-family: var(--display); font-size: 17px; font-weight: 500; }
 .role-choice small { color: var(--ink-soft); font-size: 10px; }
 .onboarding-back { display: block; margin: 0 0 27px; padding: 5px 0; border: 0; background: transparent; color: var(--ink-soft); font-size: 11px; cursor: pointer; }
+.onboarding-back[hidden] { display: none; }
 .invite-entry-stage form, .profile-stage form { display: grid; gap: 10px; margin: 22px auto 0; text-align: left; }
 .invite-entry-stage form { max-width: 370px; }
 .invite-entry-stage label, .profile-stage form > label { color: var(--ink-soft); font-size: 10px; font-weight: 600; }
