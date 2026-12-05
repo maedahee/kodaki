@@ -19,17 +19,28 @@ const cameraVideo = document.querySelector("#camera-video");
 const cameraView = document.querySelector("#camera-view");
 const cameraPlaceholder = document.querySelector("#camera-placeholder");
 const captureButton = document.querySelector("#capture-photo");
+const profileCameraDialog = document.querySelector("#profile-camera-dialog");
+const profileVideo = document.querySelector("#profile-video");
+const profileCameraView = document.querySelector("#profile-camera-view");
+const profileCaptureButton = document.querySelector("#capture-profile-photo");
+const onboardingScreen = document.querySelector("#onboarding-screen");
 const collageDialog = document.querySelector("#collage-dialog");
 const inviteDialog = document.querySelector("#invite-dialog");
 let toastTimer;
+let introTimer;
 let cameraStream = null;
+let profileCameraStream = null;
 let eventConfig = loadEventConfig();
 let shotsTaken = 0;
 let rollFinished = false;
 let selectedPhotos = new Set();
 let messages = [];
 let currentGuest = getCurrentGuest();
-let namePromptDismissed = false;
+let currentProfileRole = getCurrentProfileRole();
+let currentProfilePhoto = getCurrentProfilePhoto();
+let pendingProfileRole = "guest";
+let pendingProfilePhoto = null;
+let skipProfilePhoto = false;
 
 function createId() {
   return window.crypto && typeof window.crypto.randomUUID === "function"
@@ -42,6 +53,75 @@ function showToast(message) {
   toast.classList.add("is-visible");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2800);
+}
+
+function showOnboardingStage(stageId) {
+  onboardingScreen.hidden = false;
+  document.body.classList.add("onboarding-open");
+  document.querySelectorAll(".onboarding-stage").forEach((stage) => {
+    stage.hidden = stage.id !== stageId;
+  });
+}
+
+function beginOnboarding() {
+  if (currentGuest) {
+    onboardingScreen.hidden = true;
+    document.body.classList.remove("onboarding-open");
+    return;
+  }
+  showOnboardingStage("intro-stage");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    introTimer = window.setTimeout(() => showOnboardingStage("welcome-stage"), 80);
+  } else {
+    introTimer = window.setTimeout(() => showOnboardingStage("welcome-stage"), 2500);
+  }
+}
+
+function getProfileStorageKey() {
+  return `kodaki-profile-${eventConfig.id}`;
+}
+
+function getProfileRoleStorageKey() {
+  return `kodaki-profile-role-${eventConfig.id}`;
+}
+
+function getCurrentProfilePhoto() {
+  try {
+    return sessionStorage.getItem(getProfileStorageKey()) || "";
+  } catch (error) {
+    console.error("Could not read the saved profile photo.", error);
+    return "";
+  }
+}
+
+function getCurrentProfileRole() {
+  try {
+    return sessionStorage.getItem(getProfileRoleStorageKey()) || "guest";
+  } catch (error) {
+    console.error("Could not read the saved profile role.", error);
+    return "guest";
+  }
+}
+
+function updateProfilePreview() {
+  const preview = document.querySelector("#profile-preview");
+  const name = document.querySelector("#profile-name").value.trim();
+  preview.textContent = pendingProfilePhoto ? "" : name.charAt(0).toUpperCase() || "?";
+  preview.style.backgroundImage = pendingProfilePhoto ? `url("${pendingProfilePhoto}")` : "";
+  preview.classList.toggle("has-photo", Boolean(pendingProfilePhoto));
+  preview.setAttribute("aria-label", pendingProfilePhoto ? `${name || "Your"} profile photo preview` : `${name || "Your"} initials preview`);
+}
+
+function showProfileStage(role, name = "", photo = null, skipWithoutPhoto = false) {
+  pendingProfileRole = role;
+  pendingProfilePhoto = photo || null;
+  skipProfilePhoto = skipWithoutPhoto;
+  document.querySelector("#profile-name").value = name;
+  document.querySelector("#profile-kicker").textContent = role === "host" ? "YOUR HOST INTRODUCTION" : "YOUR LITTLE INTRODUCTION";
+  document.querySelector("#profile-title").innerHTML = "First, <em>your name.</em>";
+  document.querySelector("#profile-form button[type='submit']").textContent = role === "host" ? "Create my gathering" : "Join the gathering";
+  updateProfilePreview();
+  showOnboardingStage("profile-stage");
 }
 
 function loadEventConfig() {
@@ -105,13 +185,32 @@ function getCurrentGuest() {
   }
 }
 
-function saveCurrentGuest(name) {
+function saveCurrentGuest(name, role) {
   currentGuest = name;
+  currentProfileRole = role;
   try {
     sessionStorage.setItem(getGuestStorageKey(), name);
+    sessionStorage.setItem(getProfileRoleStorageKey(), role);
   } catch (error) {
-    console.error("Could not save the guest name for this session.", error);
+    console.error("Could not save the Kodaki profile for this session.", error);
   }
+}
+
+function saveCurrentProfilePhoto(photo) {
+  currentProfilePhoto = photo || "";
+  try {
+    if (currentProfilePhoto) sessionStorage.setItem(getProfileStorageKey(), currentProfilePhoto);
+    else sessionStorage.removeItem(getProfileStorageKey());
+  } catch (error) {
+    console.error("Could not save the profile photo for this session.", error);
+    showToast("The profile photo could not be saved in this browser.");
+  }
+}
+
+function setAvatarPhoto(avatar, name, photo) {
+  avatar.textContent = photo ? "" : name.trim().charAt(0).toUpperCase() || "K";
+  avatar.style.backgroundImage = photo ? `url("${photo}")` : "";
+  avatar.classList.toggle("has-photo", Boolean(photo));
 }
 
 function eventStart() {
@@ -138,26 +237,22 @@ function updateEventView() {
     document.querySelector("#lock-description").textContent = "The camera opens when the event begins. Come back then to leave your little memories.";
     document.querySelector("#lock-date").textContent = formatEventDate();
     document.querySelector("#lock-host").textContent = `A little gathering hosted by ${eventConfig.host}`;
-    document.querySelector("#name-dialog").close();
     return;
   }
 
   document.querySelector("#event-title").textContent = eventConfig.title;
   document.querySelector("#event-date-label").textContent = eventStart().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: eventConfig.timeZone }).toUpperCase();
   document.querySelector("#host-name").textContent = eventConfig.host;
-  document.querySelector("#host-initial").textContent = eventConfig.host.trim().charAt(0).toUpperCase() || "K";
+  const hostPhoto = currentProfileRole === "host" && currentGuest === eventConfig.host ? currentProfilePhoto : "";
+  setAvatarPhoto(document.querySelector("#host-initial"), eventConfig.host, hostPhoto);
   document.querySelector("#footer-host").textContent = `A little album hosted by ${eventConfig.host}`;
   document.querySelector("#art-time").textContent = eventStart().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: eventConfig.timeZone });
   document.querySelector("#join-strip").hidden = !currentGuest;
   document.querySelector("#welcome-name").textContent = currentGuest ? `Welcome, ${currentGuest}.` : "Welcome to the gathering.";
+  setAvatarPhoto(document.querySelector("#guest-profile-avatar"), currentGuest || "K", currentProfilePhoto);
   document.querySelector("#guest-count").textContent = currentGuest ? "You're here" : "Come on in";
   document.querySelector("#open-camera").disabled = shotsTaken >= MAX_SHOTS || rollFinished;
   document.querySelector("#finish-panel").hidden = !currentGuest || shotsTaken === 0 || rollFinished;
-  if (currentGuest && !document.querySelector("#name-dialog").open) {
-    document.querySelector("#name-dialog").close();
-  } else if (!currentGuest && !namePromptDismissed && !document.querySelector("#name-dialog").open) {
-    document.querySelector("#name-dialog").showModal();
-  }
 }
 
 function updateShotCount() {
@@ -186,7 +281,7 @@ function updateSelection() {
 
 function addPhoto(source) {
   if (!currentGuest) {
-    document.querySelector("#name-dialog").showModal();
+    showProfileStage("guest");
     return;
   }
   if (shotsTaken >= MAX_SHOTS || rollFinished) {
@@ -222,7 +317,7 @@ function addPhoto(source) {
   caption.className = "photo-caption";
   const avatar = document.createElement("span");
   avatar.className = "caption-avatar avatar-mina";
-  avatar.textContent = currentGuest.trim().charAt(0).toUpperCase();
+  setAvatarPhoto(avatar, currentGuest, currentProfilePhoto);
   const byline = document.createElement("span");
   const owner = document.createElement("strong");
   owner.textContent = currentGuest;
@@ -260,7 +355,7 @@ function stopCamera() {
 
 async function openCamera() {
   if (!currentGuest) {
-    document.querySelector("#name-dialog").showModal();
+    showProfileStage("guest");
     return;
   }
   if (shotsTaken >= MAX_SHOTS || rollFinished) {
@@ -290,6 +385,66 @@ async function openCamera() {
     document.querySelector("#camera-hint").textContent = "No photo-library uploads";
     console.error("Could not start the event camera.", error);
   }
+}
+
+function stopProfileCamera() {
+  if (profileCameraStream) {
+    profileCameraStream.getTracks().forEach((track) => track.stop());
+    profileCameraStream = null;
+  }
+  profileVideo.srcObject = null;
+  profileCameraView.classList.remove("is-live");
+  profileCaptureButton.disabled = true;
+}
+
+async function openProfileCamera() {
+  profileCameraDialog.showModal();
+  document.querySelector("#profile-camera-placeholder").hidden = false;
+  profileCaptureButton.disabled = true;
+  document.querySelector("#profile-camera-message").textContent = "Your profile photo is captured only with your camera. No uploads.";
+  document.querySelector("#profile-camera-hint").textContent = "Camera access required";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.querySelector("#profile-camera-message").textContent = "Camera access needs a secure connection (HTTPS). You can use your initials for now.";
+    return;
+  }
+  try {
+    profileCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "user" } }, audio: false });
+    profileVideo.srcObject = profileCameraStream;
+    profileCameraView.classList.add("is-live");
+    document.querySelector("#profile-camera-placeholder").hidden = true;
+    await profileVideo.play();
+    profileCaptureButton.disabled = false;
+    document.querySelector("#profile-camera-hint").textContent = "Your camera is ready";
+  } catch (error) {
+    stopProfileCamera();
+    document.querySelector("#profile-camera-message").textContent = "Camera access wasn't available. Check your browser permissions, or continue with your initials.";
+    document.querySelector("#profile-camera-hint").textContent = "No photo-library uploads";
+    console.error("Could not start the profile camera.", error);
+  }
+}
+
+function captureProfilePhoto() {
+  if (!profileVideo.videoWidth || !profileVideo.videoHeight) {
+    document.querySelector("#profile-camera-message").textContent = "Your camera is still getting ready. Hold on a moment and try again.";
+    return;
+  }
+  const side = Math.min(profileVideo.videoWidth, profileVideo.videoHeight);
+  const left = (profileVideo.videoWidth - side) / 2;
+  const top = (profileVideo.videoHeight - side) / 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    showToast("This camera could not capture a profile photo. Please try again.");
+    return;
+  }
+  context.drawImage(profileVideo, left, top, side, side, 0, 0, canvas.width, canvas.height);
+  pendingProfilePhoto = canvas.toDataURL("image/jpeg", 0.82);
+  skipProfilePhoto = false;
+  updateProfilePreview();
+  profileCameraDialog.close();
+  showToast("Your camera portrait is ready.");
 }
 
 function finishRoll() {
@@ -387,7 +542,7 @@ function renderCollage() {
   saveButton.disabled = false;
 }
 
-document.querySelector("#manage-event").addEventListener("click", () => {
+function openSetupDialog() {
   document.querySelector("#event-name").value = eventConfig.title;
   document.querySelector("#host-input").value = eventConfig.host;
   document.querySelector("#event-date").value = eventConfig.date;
@@ -395,6 +550,61 @@ document.querySelector("#manage-event").addEventListener("click", () => {
   document.querySelector(`input[name="when"][value="${eventConfig.date === todayISO ? "today" : "scheduled"}"]`).checked = true;
   document.querySelector("#event-datetime").hidden = eventConfig.date === todayISO;
   document.querySelector("#setup-dialog").showModal();
+}
+
+document.querySelector("#manage-event").addEventListener("click", openSetupDialog);
+document.querySelector("#host-choice").addEventListener("click", openSetupDialog);
+document.querySelector("#guest-choice").addEventListener("click", () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("eventDate") && params.has("eventTime")) {
+    showProfileStage("guest");
+  } else {
+    showOnboardingStage("invite-stage");
+  }
+});
+document.querySelector("#back-to-roles").addEventListener("click", () => showOnboardingStage("welcome-stage"));
+document.querySelector("#profile-back").addEventListener("click", () => showOnboardingStage("welcome-stage"));
+document.querySelector("#skip-intro").addEventListener("click", () => {
+  clearTimeout(introTimer);
+  showOnboardingStage("welcome-stage");
+});
+
+document.querySelector("#invite-entry-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  let invite;
+  try {
+    invite = new URL(document.querySelector("#invite-url").value.trim(), window.location.href);
+  } catch (error) {
+    showToast("That doesn't look like a Kodaki invitation link.");
+    return;
+  }
+  if (invite.origin !== window.location.origin || invite.pathname !== window.location.pathname) {
+    showToast("Use a Kodaki invitation link for this website.");
+    return;
+  }
+  const params = invite.searchParams;
+  const date = params.get("eventDate");
+  const time = params.get("eventTime");
+  const start = new Date(params.get("eventStart") || `${date}T${time}:00`);
+  if (!date || !time || Number.isNaN(start.getTime())) {
+    showToast("That invitation link is missing its event details.");
+    return;
+  }
+  eventConfig = {
+    id: params.get("eventId") || createId(),
+    title: params.get("eventTitle") || "A little gathering",
+    host: params.get("eventHost") || "Your host",
+    date,
+    time,
+    startAt: start.toISOString(),
+    timeZone: params.get("eventZone") || Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+  currentGuest = "";
+  currentProfileRole = "guest";
+  currentProfilePhoto = "";
+  window.history.replaceState(null, "", invite.toString());
+  updateEventView();
+  showProfileStage("guest");
 });
 
 document.querySelector("#close-setup").addEventListener("click", () => document.querySelector("#setup-dialog").close());
@@ -427,7 +637,8 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   currentGuest = "";
-  namePromptDismissed = false;
+  currentProfileRole = "host";
+  currentProfilePhoto = "";
   shotsTaken = 0;
   rollFinished = false;
   messages = [];
@@ -447,7 +658,7 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
   event.currentTarget.closest("dialog").close();
   updateEventView();
   updateShotCount();
-  showToast("Your event is ready to share.");
+  showProfileStage("host", eventConfig.host);
 });
 
 document.querySelector("#share-event").addEventListener("click", () => {
@@ -480,23 +691,39 @@ document.querySelector("#download-qr").addEventListener("click", () => {
   link.click();
 });
 
-document.querySelector("#name-form").addEventListener("submit", (event) => {
+document.querySelector("#profile-name").addEventListener("input", updateProfilePreview);
+document.querySelector("#open-profile-camera").addEventListener("click", openProfileCamera);
+document.querySelector("#close-profile-camera").addEventListener("click", () => profileCameraDialog.close());
+profileCameraDialog.addEventListener("close", stopProfileCamera);
+profileCaptureButton.addEventListener("click", captureProfilePhoto);
+document.querySelector("#skip-profile-photo").addEventListener("click", () => {
+  pendingProfilePhoto = null;
+  skipProfilePhoto = true;
+  updateProfilePreview();
+});
+
+document.querySelector("#profile-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const name = document.querySelector("#guest-name").value.trim();
+  const name = document.querySelector("#profile-name").value.trim();
   if (!name) return;
-  saveCurrentGuest(name);
-  namePromptDismissed = false;
-  document.querySelector("#name-dialog").close();
+  if (!pendingProfilePhoto && !skipProfilePhoto) {
+    showToast("Take a profile photo or choose initials to continue.");
+    return;
+  }
+  if (pendingProfileRole === "host") {
+    eventConfig.host = name;
+    saveEventConfig();
+  }
+  saveCurrentGuest(name, pendingProfileRole);
+  saveCurrentProfilePhoto(pendingProfilePhoto);
+  onboardingScreen.hidden = true;
+  document.body.classList.remove("onboarding-open");
   updateEventView();
   updateShotCount();
-});
-document.querySelector("#close-name").addEventListener("click", () => {
-  namePromptDismissed = true;
-  document.querySelector("#name-dialog").close();
+  showToast(`Welcome, ${name}.`);
 });
 document.querySelector("#change-name").addEventListener("click", () => {
-  document.querySelector("#guest-name").value = currentGuest;
-  document.querySelector("#name-dialog").showModal();
+  showProfileStage(currentProfileRole, currentGuest, currentProfilePhoto, !currentProfilePhoto);
 });
 
 document.querySelector("#open-camera").addEventListener("click", openCamera);
@@ -589,4 +816,5 @@ document.querySelectorAll('input[name="when"]').forEach((radio) => {
 updateEventView();
 updateShotCount();
 updatePhotoCount();
+beginOnboarding();
 window.setInterval(updateEventView, 15000);

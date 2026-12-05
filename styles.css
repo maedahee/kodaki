@@ -283,13 +283,13 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 .photo-card[data-mine="true"]:hover .photo-delete, .photo-card[data-mine="true"] .photo-delete:focus-visible { opacity: 1; }
 .photo-card[data-mine="true"] .photo-select { right: 12px; }
 .photo-card[data-mine="true"] .photo-caption { left: 12px; }
-.camera-dialog, .collage-dialog, .setup-dialog, .invite-dialog, .name-dialog { color: var(--ink); }
-.setup-dialog, .invite-dialog, .name-dialog { width: min(440px, calc(100vw - 30px)); max-height: calc(100vh - 28px); padding: 25px; overflow-y: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); box-shadow: 0 24px 80px rgba(47, 42, 33, .24); }
-.setup-dialog h2, .invite-dialog h2, .name-dialog h2 { margin: 10px 0 5px; font-family: var(--display); font-size: 25px; font-weight: 500; }
+.camera-dialog, .collage-dialog, .setup-dialog, .invite-dialog, .profile-camera-dialog { color: var(--ink); }
+.setup-dialog, .invite-dialog { width: min(440px, calc(100vw - 30px)); max-height: calc(100vh - 28px); padding: 25px; overflow-y: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); box-shadow: 0 24px 80px rgba(47, 42, 33, .24); }
+.setup-dialog h2, .invite-dialog h2 { margin: 10px 0 5px; font-family: var(--display); font-size: 25px; font-weight: 500; }
 .dialog-copy { margin: 0 0 17px; color: var(--ink-soft); font-size: 11px; line-height: 1.6; }
-.setup-dialog form, .name-dialog form { display: grid; gap: 8px; }
-.setup-dialog form > label, .name-dialog form > label, .invite-panel > label { margin-top: 5px; color: var(--ink-soft); font-size: 10px; font-weight: 600; }
-.setup-dialog input:not([type="radio"]), .name-dialog input, .link-row input { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 3px; outline-color: var(--clay); background: var(--white); color: var(--ink); font-size: 12px; }
+.setup-dialog form { display: grid; gap: 8px; }
+.setup-dialog form > label, .invite-panel > label { margin-top: 5px; color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.setup-dialog input:not([type="radio"]), .link-row input { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 3px; outline-color: var(--clay); background: var(--white); color: var(--ink); font-size: 12px; }
 .when-choice { display: flex; gap: 9px; margin: 8px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
 .when-choice legend { margin-bottom: 3px; padding: 0; color: var(--ink-soft); font-size: 10px; font-weight: 600; }
 .radio-choice { flex: 1; cursor: pointer; }
@@ -328,11 +328,80 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
   .message-heading h2 { font-size: 22px; }
   .photo-delete { opacity: 1; top: 8px; left: 8px; width: 25px; height: 25px; }
   .photo-card[data-mine="true"] .photo-select { top: 8px; right: 8px; }
-  .setup-dialog, .invite-dialog, .name-dialog { padding: 19px; }
-  .setup-dialog h2, .invite-dialog h2, .name-dialog h2 { font-size: 23px; }
+  .setup-dialog, .invite-dialog { padding: 19px; }
+  .setup-dialog h2, .invite-dialog h2 { font-size: 23px; }
   .event-lock { min-height: calc(100vh - 130px); padding: 70px 10px; }
   .event-lock p { font-size: 11px; }
 }
 @media print {
   body > *:not(.collage-dialog) { display: none !important; }
+}
+
+.onboarding-open { overflow: hidden; }
+.onboarding-screen { position: fixed; z-index: 1000; inset: 0; display: grid; overflow-y: auto; place-items: center; padding: 25px; background: var(--white); }
+.onboarding-shell { position: relative; display: grid; width: min(100%, 620px); min-height: min(720px, calc(100vh - 50px)); place-items: center; }
+.onboarding-stage { width: 100%; text-align: center; }
+.intro-stage { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 49%, #f8eadb, #f3efe5 62%, #e8e4d8); }
+.intro-brand { position: absolute; top: 26px; display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 700; letter-spacing: -.4px; }
+.intro-brand .wordmark-icon { width: 30px; height: 30px; }
+.intro-camera { width: 116px; height: 88px; margin-bottom: 10px; overflow: visible; animation: camera-bob 1.4s ease-in-out infinite alternate; }
+.intro-camera-body { fill: var(--olive-dark); }
+.intro-camera-lens { fill: #f4eee2; stroke: var(--clay); stroke-width: 3; }
+.intro-camera-core { fill: var(--olive); }
+.intro-camera-flash { stroke: #f4eee2; stroke-width: 3; stroke-linecap: round; }
+.intro-stage h1 { z-index: 1; margin: 0; color: var(--ink); font-family: var(--display); font-size: clamp(42px, 10vw, 66px); font-weight: 600; letter-spacing: 3px; animation: cheese-pop .65s cubic-bezier(.16, 1.1, .34, 1) both; }
+.intro-stage > p { z-index: 1; margin: 8px 0 0; color: var(--ink-soft); font-family: var(--display); font-size: 14px; font-style: italic; }
+.intro-skip { position: absolute; z-index: 7; right: 20px; bottom: 17px; padding: 8px; border: 0; background: transparent; color: #77766c; font-size: 10px; cursor: pointer; }
+.intro-glow { position: absolute; width: 220px; height: 220px; border-radius: 50%; background: rgba(209, 157, 125, .13); filter: blur(26px); animation: glow-pulse 1.6s ease-in-out infinite alternate; }
+.intro-flash { position: absolute; z-index: 5; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: camera-flash 2.45s ease-out both; }
+.welcome-stage, .invite-entry-stage, .profile-stage { max-width: 530px; margin: 0 auto; padding: 40px 32px; animation: stage-arrive .45s ease both; }
+.welcome-kicker { display: block; margin-bottom: 16px; color: var(--olive); font-size: 9px; font-weight: 700; letter-spacing: 1.65px; }
+.welcome-stage h1, .invite-entry-stage h1, .profile-stage h1 { margin: 0; font-family: var(--display); font-size: clamp(31px, 6vw, 43px); font-weight: 500; line-height: 1.18; letter-spacing: -.8px; }
+.welcome-stage > p, .invite-entry-stage > p, .profile-stage > p { max-width: 370px; margin: 12px auto 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
+.role-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 32px; }
+.role-choice { display: flex; min-height: 150px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 17px; border: 1px solid var(--line); border-radius: 5px; background: #faf6ed; cursor: pointer; transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+.role-choice:hover { transform: translateY(-3px); border-color: #b6b79f; background: #f5f2e7; }
+.role-icon { display: grid; width: 34px; height: 34px; margin-bottom: 4px; place-items: center; border-radius: 50%; background: var(--sage); color: var(--olive-dark); font-size: 18px; }
+.role-choice strong { font-family: var(--display); font-size: 17px; font-weight: 500; }
+.role-choice small { color: var(--ink-soft); font-size: 10px; }
+.onboarding-back { display: block; margin: 0 0 27px; padding: 5px 0; border: 0; background: transparent; color: var(--ink-soft); font-size: 11px; cursor: pointer; }
+.invite-entry-stage form, .profile-stage form { display: grid; gap: 10px; margin: 22px auto 0; text-align: left; }
+.invite-entry-stage form { max-width: 370px; }
+.invite-entry-stage label, .profile-stage form > label { color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.invite-entry-stage input, .profile-stage input { width: 100%; min-width: 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 3px; outline-color: var(--clay); background: var(--white); color: var(--ink); font-size: 12px; }
+.invite-entry-stage form .button { margin-top: 5px; }
+.profile-picture-row { display: flex; align-items: center; gap: 16px; padding: 13px 0; }
+.profile-preview { display: grid; width: 82px; height: 82px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 2px solid rgba(116, 118, 94, .2); border-radius: 50%; background: var(--sage); background-position: center; background-size: cover; color: var(--olive-dark); font-family: var(--display); font-size: 28px; }
+.profile-picture-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.profile-picture-actions .button { min-height: 36px; font-size: 10px; }
+.profile-skip { padding: 4px 0; border: 0; background: transparent; color: var(--ink-soft); font-size: 9px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.profile-submit { width: 100%; margin-top: 4px; }
+.guest-profile-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--sage); background-position: center; background-size: cover; color: var(--olive-dark); font-family: var(--display); font-size: 17px; }
+body.onboarding-open .toast { z-index: 1200; }
+.profile-camera-dialog .camera-view { aspect-ratio: 1; }
+.camera-view video { object-fit: cover; }
+
+@keyframes camera-flash {
+  0%, 42% { opacity: 0; }
+  51% { opacity: .92; }
+  57% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes camera-bob { from { transform: translateY(3px) rotate(-2deg); } to { transform: translateY(-4px) rotate(2deg); } }
+@keyframes cheese-pop { from { opacity: 0; transform: scale(.74); } to { opacity: 1; transform: scale(1); } }
+@keyframes glow-pulse { from { transform: scale(.86); opacity: .55; } to { transform: scale(1.13); opacity: 1; } }
+@keyframes stage-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 540px) {
+  .onboarding-screen { padding: 14px; }
+  .onboarding-shell { min-height: calc(100vh - 28px); }
+  .welcome-stage, .invite-entry-stage, .profile-stage { padding: 28px 14px; }
+  .welcome-stage h1, .invite-entry-stage h1, .profile-stage h1 { font-size: clamp(29px, 8vw, 38px); }
+  .role-choices { grid-template-columns: 1fr; gap: 9px; margin-top: 23px; }
+  .role-choice { min-height: 104px; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; justify-content: start; justify-items: start; gap: 3px 11px; padding: 14px; text-align: left; }
+  .role-icon { grid-row: span 2; width: 37px; height: 37px; margin: 0; }
+  .role-choice strong { align-self: end; }
+  .role-choice small { align-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

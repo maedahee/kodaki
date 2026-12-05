@@ -27,6 +27,66 @@
       </div>
     </header>
 
+    <section class="onboarding-screen" id="onboarding-screen" hidden aria-label="Welcome to Kodaki">
+      <div class="onboarding-shell">
+        <section class="onboarding-stage intro-stage" id="intro-stage" aria-live="polite">
+          <div class="intro-glow"></div>
+          <span class="intro-brand"><span class="wordmark-icon" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 44 44" focusable="false"><circle class="brand-mark-outline" cx="22" cy="22" r="18.5"/><circle class="brand-mark-o" cx="15" cy="23" r="7"/><circle class="brand-mark-iris" cx="15" cy="23" r="3.3"/><path class="brand-mark-k" d="M26 15v16m0-8 9-8m-9 8 9 8"/><path class="brand-mark-flash" d="m36.5 5.5.9 2.5 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></span> kodaki</span>
+          <svg class="intro-camera" viewBox="0 0 120 90" aria-hidden="true">
+            <path class="intro-camera-body" d="M17 25h20l8-12h31l8 12h19a8 8 0 0 1 8 8v39a8 8 0 0 1-8 8H17a8 8 0 0 1-8-8V33a8 8 0 0 1 8-8Z"/>
+            <circle class="intro-camera-lens" cx="61" cy="51" r="20"/>
+            <circle class="intro-camera-core" cx="61" cy="51" r="8"/>
+            <path class="intro-camera-flash" d="M91 36h12"/>
+          </svg>
+          <h1>CHEESE!</h1>
+          <p>Hold on to the little things.</p>
+          <button class="intro-skip" id="skip-intro" type="button">Skip intro</button>
+          <div class="intro-flash" aria-hidden="true"></div>
+        </section>
+
+        <section class="onboarding-stage welcome-stage" id="welcome-stage" hidden aria-labelledby="welcome-title">
+          <span class="welcome-kicker">LITTLE MOMENTS LOOK GOOD ON YOU</span>
+          <h1 id="welcome-title">Are you hosting an event,<br>or did you get an <em>invitation?</em></h1>
+          <p>Either way, this little camera is for you.</p>
+          <div class="role-choices">
+            <button class="role-choice" id="host-choice" type="button"><span class="role-icon">✳</span><strong>I'm hosting</strong><small>Make a gathering of your own</small></button>
+            <button class="role-choice" id="guest-choice" type="button"><span class="role-icon">↗</span><strong>I got invited</strong><small>Join a gathering with a link</small></button>
+          </div>
+        </section>
+
+        <section class="onboarding-stage invite-entry-stage" id="invite-stage" hidden aria-labelledby="invite-entry-title">
+          <button class="onboarding-back" id="back-to-roles" type="button">← Back</button>
+          <span class="welcome-kicker">YOUR PEOPLE ARE WAITING</span>
+          <h1 id="invite-entry-title">Paste your <em>invitation.</em></h1>
+          <p>Open the link Mina or your host shared with you.</p>
+          <form id="invite-entry-form">
+            <label for="invite-url">Invitation link</label>
+            <input id="invite-url" type="url" inputmode="url" placeholder="https://…" required>
+            <button class="button button-dark" type="submit">Continue</button>
+          </form>
+        </section>
+
+        <section class="onboarding-stage profile-stage" id="profile-stage" hidden aria-labelledby="profile-title">
+          <button class="onboarding-back" id="profile-back" type="button">← Back</button>
+          <span class="welcome-kicker" id="profile-kicker">YOUR LITTLE INTRODUCTION</span>
+          <h1 id="profile-title">First, <em>your name.</em></h1>
+          <p>Then give your roll a face. Take a quick profile photo, or keep it simple with your initials.</p>
+          <form id="profile-form">
+            <label for="profile-name">What should we call you?</label>
+            <input id="profile-name" type="text" maxlength="40" autocomplete="name" placeholder="Your name" required>
+            <div class="profile-picture-row">
+              <div class="profile-preview" id="profile-preview" aria-label="Profile photo preview"></div>
+              <div class="profile-picture-actions">
+                <button class="button button-soft" id="open-profile-camera" type="button">Take profile photo</button>
+                <button class="profile-skip" id="skip-profile-photo" type="button">Use initials instead</button>
+              </div>
+            </div>
+            <button class="button button-dark profile-submit" type="submit">Join the gathering</button>
+          </form>
+        </section>
+      </div>
+    </section>
+
     <main>
       <section class="event-lock" id="event-lock" hidden aria-live="polite">
         <div class="lock-flower">✳</div>
@@ -64,6 +124,7 @@
         </section>
 
         <section class="join-strip" id="join-strip" aria-label="Your guest profile" hidden>
+          <div class="guest-profile-avatar" id="guest-profile-avatar" aria-hidden="true"></div>
           <div><span class="eyebrow">BEFORE YOU BEGIN</span><strong id="welcome-name">Welcome to the gathering.</strong><p>Your name will appear with the photos you take.</p></div>
           <button class="button button-soft" id="change-name" type="button">Change name</button>
         </section>
@@ -167,6 +228,17 @@
       <div class="camera-controls"><span class="shutter-hint" id="camera-hint">Camera access required</span><button class="shutter-button" id="capture-photo" type="button" aria-label="Capture photo" disabled><span></span></button><span class="shutter-hint">tap to capture</span></div>
     </dialog>
 
+    <dialog class="camera-dialog profile-camera-dialog" id="profile-camera-dialog" aria-labelledby="profile-camera-title">
+      <div class="dialog-top"><span class="eyebrow">YOUR CAMERA, YOUR PORTRAIT</span><button class="icon-button" id="close-profile-camera" type="button" aria-label="Close profile camera">×</button></div>
+      <h2 id="profile-camera-title">A little hello.</h2>
+      <div class="camera-view" id="profile-camera-view">
+        <video id="profile-video" autoplay playsinline aria-label="Profile camera preview"></video>
+        <div class="camera-placeholder" id="profile-camera-placeholder"><span class="placeholder-icon">✳</span><span>Just you, as you are.</span></div>
+      </div>
+      <p class="camera-message" id="profile-camera-message">Your profile photo is captured only with your camera. No uploads.</p>
+      <div class="camera-controls"><span class="shutter-hint" id="profile-camera-hint">Camera access required</span><button class="shutter-button" id="capture-profile-photo" type="button" aria-label="Capture profile photo" disabled><span></span></button><span class="shutter-hint">tap to capture</span></div>
+    </dialog>
+
     <dialog class="setup-dialog" id="setup-dialog" aria-labelledby="setup-title">
       <div class="dialog-top"><span class="eyebrow">MAKE A LITTLE GATHERING</span><button class="icon-button" id="close-setup" type="button" aria-label="Close event setup">×</button></div>
       <h2 id="setup-title">Set the <em>when.</em></h2>
@@ -190,13 +262,6 @@
       <div class="invite-tabs" role="tablist" aria-label="Invitation format"><button class="invite-tab is-active" id="link-tab" type="button" role="tab" aria-selected="true">Link</button><button class="invite-tab" id="qr-tab" type="button" role="tab" aria-selected="false">QR code</button></div>
       <section id="link-panel" class="invite-panel" role="tabpanel" aria-labelledby="link-tab"><label for="invite-link">Your event link</label><div class="link-row"><input id="invite-link" readonly><button class="button button-dark" id="copy-invite" type="button">Copy</button></div></section>
       <section id="qr-panel" class="invite-panel qr-panel" role="tabpanel" aria-labelledby="qr-tab" hidden><div id="qr-code" aria-label="QR code for the event invitation"></div><p>Scan to open the event invitation.</p><button class="button button-soft" id="download-qr" type="button" disabled>Save QR image</button></section>
-    </dialog>
-
-    <dialog class="name-dialog" id="name-dialog" aria-labelledby="name-title">
-      <div class="dialog-top"><span class="eyebrow">YOU'RE INVITED</span><button class="icon-button" id="close-name" type="button" aria-label="Close name prompt">×</button></div>
-      <h2 id="name-title">First, <em>your name.</em></h2>
-      <p class="dialog-copy">Let the group know who is behind the camera.</p>
-      <form id="name-form"><label for="guest-name">Your name</label><input id="guest-name" name="name" maxlength="40" autocomplete="name" placeholder="What should we call you?" required><button class="button button-dark dialog-submit" type="submit">Join the gathering</button></form>
     </dialog>
 
     <dialog class="collage-dialog" id="collage-dialog" aria-labelledby="collage-title">
