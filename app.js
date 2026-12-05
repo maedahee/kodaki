@@ -2,6 +2,19 @@ const MAX_SHOTS = 10;
 const EVENT_STORAGE_KEY = "kodaki-event";
 const NETLIFY_API_ORIGIN = "https://kodaki-preview-cfb0e1dc.netlify.app";
 const MAX_CAPTURE_DIMENSION = 1600;
+const DEFAULT_COVER_SCENE = "picnic";
+const DEFAULT_COVER_CAPTION = "the long way around";
+const COVER_SCENES = new Set(["picnic", "garden", "golden-hour", "moonlit", "citrus"]);
+const STICKER_CHOICES = [
+  { id: "strawberry", emoji: "🍓", message: "Can't wait to see you!" },
+  { id: "orange", emoji: "🍊", message: "Counting down the days!" },
+  { id: "sunshine", emoji: "☀️", message: "Sending a little sunshine" },
+  { id: "peach", emoji: "🍑", message: "So excited for this!" },
+  { id: "flower", emoji: "🌷", message: "Saving a seat for you" },
+  { id: "hug", emoji: "🧸", message: "Can't wait to make memories" },
+  { id: "smile", emoji: "🥹", message: "Already smiling" },
+  { id: "letter", emoji: "💌", message: "A happy little hello" },
+];
 const today = new Date();
 const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 const defaultEvent = {
@@ -12,6 +25,8 @@ const defaultEvent = {
   time: "00:00",
   startAt: new Date(`${todayISO}T00:00:00`).toISOString(),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  coverScene: DEFAULT_COVER_SCENE,
+  coverCaption: DEFAULT_COVER_CAPTION,
 };
 
 const toast = document.querySelector("#toast");
@@ -59,6 +74,11 @@ let guestRegistrationInFlight = false;
 let guestRegistrationComplete = false;
 let guestRegistrationErrorShown = false;
 let guestListErrorShown = false;
+let eventStickers = [];
+let stickerRefreshEventId = "";
+let stickerRefreshInFlight = false;
+let stickerPostInFlight = false;
+let stickerErrorShown = false;
 let pendingProfileRole = "guest";
 let pendingProfilePhoto = null;
 let skipProfilePhoto = false;
@@ -67,6 +87,15 @@ function createId() {
   return window.crypto && typeof window.crypto.randomUUID === "function"
     ? window.crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function normalizeCoverScene(scene) {
+  return COVER_SCENES.has(scene) ? scene : DEFAULT_COVER_SCENE;
+}
+
+function normalizeCoverCaption(caption) {
+  const value = typeof caption === "string" ? caption.trim().slice(0, 40) : "";
+  return value || DEFAULT_COVER_CAPTION;
 }
 
 function createDeleteToken() {
@@ -291,6 +320,8 @@ function loadEventConfig() {
       time,
       startAt: start.toISOString(),
       timeZone: params.get("eventZone") || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      coverScene: normalizeCoverScene(params.get("coverScene")),
+      coverCaption: normalizeCoverCaption(params.get("coverCaption")),
     };
   }
   try {
@@ -304,6 +335,8 @@ function loadEventConfig() {
             ...saved,
             startAt: start.toISOString(),
             timeZone: saved.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+            coverScene: normalizeCoverScene(saved.coverScene),
+            coverCaption: normalizeCoverCaption(saved.coverCaption),
           };
         }
       }
@@ -441,6 +474,22 @@ function eventStart() {
   return new Date(eventConfig.startAt || `${eventConfig.date}T${eventConfig.time}:00`);
 }
 
+function eventLocalDay(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: eventConfig.timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  } catch (error) {
+    console.error("Could not format today's date in the event time zone.", error);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+}
+
 function formatEventDate() {
   return eventStart().toLocaleString(undefined, {
     weekday: "long",
@@ -452,7 +501,23 @@ function formatEventDate() {
   });
 }
 
+function updateCoverView() {
+  const scene = normalizeCoverScene(eventConfig.coverScene);
+  const caption = normalizeCoverCaption(eventConfig.coverCaption);
+  const art = document.querySelector("#hero-art");
+  art.dataset.scene = scene;
+  art.setAttribute("aria-label", `${scene.replace("-", " ")} gathering illustration with the caption ${caption}`);
+  document.querySelector("#art-caption-text").textContent = caption;
+  document.querySelector("#art-time").textContent = eventStart().toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: eventConfig.timeZone,
+  });
+}
+
 function updateEventView() {
+  updateCoverView();
+  renderStickerBackdrop();
   const locked = eventStart().getTime() > Date.now();
   document.querySelector("#event-lock").hidden = !locked;
   document.querySelector("#event-content").hidden = locked;
@@ -470,7 +535,6 @@ function updateEventView() {
   const hostPhoto = currentProfileRole === "host" && currentGuest === eventConfig.host ? currentProfilePhoto : "";
   setAvatarPhoto(document.querySelector("#host-initial"), eventConfig.host, hostPhoto);
   document.querySelector("#footer-host").textContent = `A little album hosted by ${eventConfig.host}`;
-  document.querySelector("#art-time").textContent = eventStart().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: eventConfig.timeZone });
   document.querySelector("#join-strip").hidden = !currentGuest;
   document.querySelector("#welcome-name").textContent = currentGuest ? `Welcome, ${currentGuest}.` : "Welcome to the gathering.";
   setAvatarPhoto(document.querySelector("#guest-profile-avatar"), currentGuest || "K", currentProfilePhoto);
@@ -499,6 +563,92 @@ function updatePhotoCount() {
   document.querySelector("#make-collage").disabled = photoCount < 2;
 }
 
+function renderStickerBackdrop() {
+  const layer = document.querySelector("#hero-sticker-layer");
+  if (!layer) return;
+  const visibleStickers = eventStickers.slice(0, 48);
+  layer.replaceChildren();
+  layer.hidden = visibleStickers.length === 0;
+  visibleStickers.forEach((sticker, index) => {
+    const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
+    if (!option) return;
+    const badge = document.createElement("span");
+    badge.className = "hero-event-sticker";
+    badge.textContent = option.emoji;
+    badge.style.left = `${6 + ((index * 37 + 11) % 86)}%`;
+    badge.style.top = `${7 + ((index * 29 + 13) % 78)}%`;
+    badge.style.transform = `rotate(${((index % 5) - 2) * 7}deg)`;
+    layer.append(badge);
+  });
+}
+
+function renderStickerBoard() {
+  const lounge = document.querySelector("#sticker-lounge");
+  const choices = document.querySelector("#sticker-choices");
+  const wall = document.querySelector("#sticker-wall");
+  const status = document.querySelector("#sticker-daily-status");
+  const isBeforeEvent = eventStart().getTime() > Date.now();
+  lounge.hidden = !currentGuest || !isBeforeEvent;
+  if (lounge.hidden) return;
+
+  const day = eventLocalDay();
+  const alreadyPosted = eventStickers.some((sticker) =>
+    sticker.guestId === currentGuestId && sticker.day === day,
+  );
+  choices.replaceChildren();
+  for (const option of STICKER_CHOICES) {
+    const button = document.createElement("button");
+    button.className = "sticker-choice";
+    button.type = "button";
+    button.disabled = !guestRegistrationComplete || stickerPostInFlight || alreadyPosted;
+    button.setAttribute("aria-label", `${option.emoji} ${option.message}`);
+    const emoji = document.createElement("span");
+    emoji.className = "sticker-choice-emoji";
+    emoji.textContent = option.emoji;
+    const label = document.createElement("span");
+    label.className = "sticker-choice-label";
+    label.textContent = option.message;
+    button.append(emoji, label);
+    button.addEventListener("click", () => { void postSticker(option.id); });
+    choices.append(button);
+  }
+
+  status.textContent = alreadyPosted
+    ? "Your postcard is up for today. Come back tomorrow for another!"
+    : guestRegistrationComplete
+      ? "Pick one little hello for today — it will join the event backdrop."
+      : "Getting your postcard ready…";
+
+  wall.replaceChildren();
+  const visibleStickers = eventStickers.slice(0, 48);
+  if (visibleStickers.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "sticker-wall-empty";
+    empty.textContent = "Your postcard wall is ready for its first hello.";
+    wall.append(empty);
+    return;
+  }
+
+  for (const sticker of visibleStickers) {
+    const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
+    if (!option) continue;
+    const card = document.createElement("article");
+    card.className = "sticker-postcard";
+    const emoji = document.createElement("span");
+    emoji.className = "sticker-postcard-emoji";
+    emoji.textContent = option.emoji;
+    const copy = document.createElement("div");
+    copy.className = "sticker-postcard-copy";
+    const message = document.createElement("strong");
+    message.textContent = option.message;
+    const author = document.createElement("small");
+    author.textContent = `${sticker.guestName} · ${sticker.day}`;
+    copy.append(message, author);
+    card.append(emoji, copy);
+    wall.append(card);
+  }
+}
+
 function createPhotoCard(photo) {
   const card = document.createElement("article");
   card.className = "photo-card";
@@ -508,6 +658,7 @@ function createPhotoCard(photo) {
   if (deleteToken) card.dataset.mine = "true";
 
   const image = document.createElement("img");
+  image.crossOrigin = "anonymous";
   image.src = photoServiceUrl("photo", {
     eventId: eventConfig.id,
     guestId: photo.guestId,
@@ -603,8 +754,11 @@ async function refreshEventPhotos(notify = true) {
     renderEventPhotos(result.photos);
     if (currentGuest && requestedGuestId === currentGuestId) {
       const wasFinished = rollFinished;
+      const shotWasRestored = result.shotsTaken < shotsTaken;
       shotsTaken = result.shotsTaken;
-      rollFinished = rollFinished || shotsTaken >= MAX_SHOTS;
+      rollFinished = shotWasRestored
+        ? shotsTaken >= MAX_SHOTS
+        : rollFinished || shotsTaken >= MAX_SHOTS;
       updateShotCount();
       updateEventView();
       if (rollFinished && !wasFinished) finishRoll();
@@ -715,9 +869,127 @@ async function registerCurrentGuest() {
     if (existingIndex < 0) eventGuests.unshift(result.guest);
     else eventGuests[existingIndex] = result.guest;
     renderGuestStack(eventGuests);
+    renderStickerBoard();
     void refreshEventGuests({ notify: true });
   } finally {
     guestRegistrationInFlight = false;
+  }
+}
+
+async function refreshEventStickers({ notify = true } = {}) {
+  const requestedEventId = eventConfig.id;
+  if (stickerRefreshInFlight && stickerRefreshEventId === requestedEventId) return;
+  stickerRefreshInFlight = true;
+  stickerRefreshEventId = requestedEventId;
+  try {
+    const response = await fetch(photoServiceUrl("stickers", { eventId: requestedEventId }));
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "The postcard wall could not be loaded. Check your connection and try again.",
+      ));
+    }
+
+    const result = await response.json();
+    if (
+      !result ||
+      !Array.isArray(result.stickers) ||
+      !result.stickers.every((sticker) =>
+        sticker &&
+        typeof sticker.id === "string" &&
+        typeof sticker.guestId === "string" &&
+        typeof sticker.guestName === "string" &&
+        STICKER_CHOICES.some((option) => option.id === sticker.stickerId) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(sticker.day) &&
+        typeof sticker.createdAt === "string",
+      )
+    ) {
+      throw new Error("The shared postcard wall returned an invalid response.");
+    }
+    if (eventConfig.id !== requestedEventId) return;
+
+    eventStickers = result.stickers;
+    renderStickerBoard();
+    renderStickerBackdrop();
+    stickerErrorShown = false;
+  } catch (error) {
+    console.error("Could not load stickers for the shared event.", error);
+    if (eventConfig.id === requestedEventId && (notify || !stickerErrorShown)) {
+      showToast(error.message || "The postcard wall could not be loaded. Please try again.");
+    }
+    stickerErrorShown = true;
+  } finally {
+    if (stickerRefreshEventId === requestedEventId) {
+      stickerRefreshInFlight = false;
+      stickerRefreshEventId = "";
+    }
+  }
+}
+
+async function postSticker(stickerId) {
+  if (!currentGuest || !guestRegistrationComplete || stickerPostInFlight) return;
+  if (!STICKER_CHOICES.some((option) => option.id === stickerId)) {
+    showToast("Choose one of the postcard stickers.");
+    return;
+  }
+  if (eventStart().getTime() <= Date.now()) {
+    showToast("The gathering has started; your stickers are already part of the celebration.");
+    renderStickerBoard();
+    return;
+  }
+  if (eventStickers.some((sticker) =>
+    sticker.guestId === currentGuestId && sticker.day === eventLocalDay(),
+  )) {
+    renderStickerBoard();
+    showToast("You've already left today's sticker. Come back tomorrow!");
+    return;
+  }
+
+  stickerPostInFlight = true;
+  renderStickerBoard();
+  const eventId = eventConfig.id;
+  const guestId = ensureCurrentGuestId();
+  try {
+    const response = await fetch(photoServiceUrl("stickers"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId,
+        guestId,
+        stickerId,
+        eventStart: eventStart().toISOString(),
+        timeZone: eventConfig.timeZone,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "Your sticker could not be posted. Please try again.",
+      ));
+    }
+
+    const result = await response.json();
+    if (
+      !result ||
+      !result.sticker ||
+      result.sticker.guestId !== guestId ||
+      result.sticker.stickerId !== stickerId
+    ) {
+      throw new Error("The postcard sticker service returned an invalid confirmation.");
+    }
+    if (eventConfig.id !== eventId) return;
+    eventStickers = [result.sticker, ...eventStickers.filter((sticker) => sticker.id !== result.sticker.id)];
+    renderStickerBoard();
+    renderStickerBackdrop();
+    showToast("Your little hello is on the postcard wall!");
+  } catch (error) {
+    console.error("Could not post a postcard sticker.", error);
+    if (eventConfig.id === eventId) {
+      showToast(error.message || "Your sticker could not be posted. Please try again.");
+    }
+  } finally {
+    stickerPostInFlight = false;
+    renderStickerBoard();
   }
 }
 
@@ -815,15 +1087,31 @@ async function deletePhoto(card) {
       throw new Error(await getPhotoServiceError(response, "That photo could not be deleted."));
     }
     const result = await response.json();
+    if (
+      !result ||
+      result.deleted !== true ||
+      !Number.isInteger(result.shotsTaken) ||
+      result.shotsTaken < 0 ||
+      result.shotsTaken > MAX_SHOTS
+    ) {
+      throw new Error("The shared album returned an invalid deletion confirmation.");
+    }
+    const shotRestored = result.shotsTaken < shotsTaken;
     selectedPhotos.delete(id);
     clearDeleteToken(id, eventId);
+    shotsTaken = result.shotsTaken;
+    rollFinished = shotsTaken >= MAX_SHOTS;
     galleryRevision += 1;
     card.remove();
+    updateShotCount();
+    updateEventView();
     updatePhotoCount();
     updateSelection();
     showToast(result.cleanupPending
-      ? result.message
-      : "Photo deleted. That camera exposure is still used.");
+      ? `${result.message}${shotRestored ? " One shot is back in your roll." : ""}`
+      : shotRestored
+        ? "Photo deleted. One shot is back in your roll."
+        : "Photo deleted from the shared album.");
   } catch (error) {
     console.error("Could not delete the photo from the shared album.", error);
     showToast(error.message || "That photo could not be deleted. Try again.");
@@ -1027,6 +1315,8 @@ function invitationURL() {
   url.searchParams.set("eventTime", eventConfig.time);
   url.searchParams.set("eventStart", eventStart().toISOString());
   url.searchParams.set("eventZone", eventConfig.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
+  url.searchParams.set("coverScene", normalizeCoverScene(eventConfig.coverScene));
+  url.searchParams.set("coverCaption", normalizeCoverCaption(eventConfig.coverCaption));
   return url.toString();
 }
 
@@ -1085,6 +1375,7 @@ function renderCollage() {
   tiles.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
   for (const card of cards) {
     const image = document.createElement("img");
+    image.crossOrigin = "anonymous";
     image.src = card.querySelector("img").src;
     image.alt = card.querySelector("img").alt;
     tiles.append(image);
@@ -1101,13 +1392,140 @@ function renderCollage() {
   saveButton.disabled = false;
 }
 
+function waitForCollageImage(image) {
+  if (image.complete) {
+    return image.naturalWidth > 0
+      ? Promise.resolve()
+      : Promise.reject(new Error("One of the selected photos could not be loaded."));
+  }
+  return new Promise((resolve, reject) => {
+    image.addEventListener("load", resolve, { once: true });
+    image.addEventListener("error", () => reject(new Error("One of the selected photos could not be loaded.")), { once: true });
+  });
+}
+
+function drawCoverImage(context, image, x, y, width, height) {
+  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  const sourceX = (image.naturalWidth - sourceWidth) / 2;
+  const sourceY = (image.naturalHeight - sourceHeight) / 2;
+  context.drawImage(
+    image,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    x,
+    y,
+    width,
+    height,
+  );
+}
+
+async function saveCollageJpeg() {
+  const saveButton = document.querySelector("#save-collage");
+  const tiles = document.querySelector("#collage-preview .collage-tiles");
+  if (!tiles) return;
+  const images = [...tiles.querySelectorAll("img")];
+  if (images.length < 2) return;
+
+  saveButton.disabled = true;
+  try {
+    await Promise.all(images.map(waitForCollageImage));
+    const tileBounds = tiles.getBoundingClientRect();
+    if (!tileBounds.width || !tileBounds.height) {
+      throw new Error("The collage preview is not ready yet. Please try again.");
+    }
+
+    const padding = 34;
+    const titleHeight = 116;
+    const note = document.querySelector("#collage-note").value.trim();
+    const footerHeight = note ? 54 : 18;
+    const pageWidth = tileBounds.width + padding * 2;
+    const pageHeight = titleHeight + tileBounds.height + footerHeight;
+    const scale = Math.min(3, 1600 / pageWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(pageWidth * scale);
+    canvas.height = Math.ceil(pageHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not prepare the JPEG image.");
+    context.scale(scale, scale);
+    context.fillStyle = "#f5f1e8";
+    context.fillRect(0, 0, pageWidth, pageHeight);
+
+    context.fillStyle = "#74765e";
+    context.font = "700 10px sans-serif";
+    context.fillText("A LITTLE SOMETHING TO KEEP", padding, 20);
+    context.fillStyle = "#38372f";
+    context.font = "500 28px Georgia, serif";
+    context.fillText("Your day, in pieces.", padding, 58);
+    context.fillStyle = "#68675d";
+    context.font = "11px sans-serif";
+    context.fillText(`${images.length} little moments, all in one place.`, padding, 80);
+
+    const tileTop = titleHeight;
+    context.fillStyle = "#e8e1d4";
+    context.fillRect(padding, tileTop, tileBounds.width, tileBounds.height);
+    for (const image of images) {
+      const bounds = image.getBoundingClientRect();
+      drawCoverImage(
+        context,
+        image,
+        padding + bounds.left - tileBounds.left,
+        tileTop + bounds.top - tileBounds.top,
+        bounds.width,
+        bounds.height,
+      );
+    }
+
+    if (note) {
+      context.fillStyle = "#38372f";
+      context.textAlign = "center";
+      let fontSize = 16;
+      context.font = `italic ${fontSize}px Georgia, serif`;
+      while (context.measureText(note).width > pageWidth - 36 && fontSize > 11) {
+        fontSize -= 1;
+        context.font = `italic ${fontSize}px Georgia, serif`;
+      }
+      context.fillText(note, pageWidth / 2, tileTop + tileBounds.height + 30);
+    }
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((result) => {
+        if (result) resolve(result);
+        else reject(new Error("This browser could not create the JPEG image."));
+      }, "image/jpeg", 0.92);
+    });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = `kodaki-collage-${eventLocalDay()}.jpg`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    showToast("Your collage downloaded as a JPEG.");
+  } catch (error) {
+    console.error("Could not export the event collage as a JPEG.", error);
+    showToast(error.message || "The collage could not be saved. Please try again.");
+  } finally {
+    renderCollage();
+  }
+}
+
 function openSetupDialog() {
   document.querySelector("#event-name").value = eventConfig.title;
   document.querySelector("#host-input").value = eventConfig.host;
+  document.querySelector("#cover-scene").value = normalizeCoverScene(eventConfig.coverScene);
+  document.querySelector("#cover-caption").value = normalizeCoverCaption(eventConfig.coverCaption);
   document.querySelector("#event-date").value = eventConfig.date;
   document.querySelector("#event-time").value = eventConfig.time;
-  document.querySelector(`input[name="when"][value="${eventConfig.date === todayISO ? "today" : "scheduled"}"]`).checked = true;
-  document.querySelector("#event-datetime").hidden = eventConfig.date === todayISO;
+  const isTodayMode = eventConfig.date === todayISO && eventConfig.time === "00:00";
+  document.querySelector(`input[name="when"][value="${isTodayMode ? "today" : "scheduled"}"]`).checked = true;
+  document.querySelector("#event-datetime").hidden = isTodayMode;
+  const isEditing = currentProfileRole === "host" && Boolean(currentGuest);
+  const form = document.querySelector("#setup-form");
+  form.dataset.mode = isEditing ? "edit" : "create";
+  form.querySelector(".dialog-submit").textContent = isEditing ? "Save changes" : "Save event";
   document.querySelector("#setup-dialog").showModal();
 }
 
@@ -1157,6 +1575,8 @@ document.querySelector("#invite-entry-form").addEventListener("submit", (event) 
     time,
     startAt: start.toISOString(),
     timeZone: params.get("eventZone") || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    coverScene: normalizeCoverScene(params.get("coverScene")),
+    coverCaption: normalizeCoverCaption(params.get("coverCaption")),
   };
   currentGuest = "";
   currentGuestId = getCurrentGuestId();
@@ -1173,9 +1593,12 @@ document.querySelector("#invite-entry-form").addEventListener("submit", (event) 
   document.querySelector("#message-panel").hidden = true;
   document.querySelector("#message-count").textContent = "0 / 280";
   document.querySelector("#collage-note").value = "";
+  eventStickers = [];
+  stickerErrorShown = false;
   window.history.replaceState(null, "", invite.toString());
   updateEventView();
   showProfileStage("guest");
+  void refreshEventStickers();
 });
 
 document.querySelector("#close-setup").addEventListener("click", () => document.querySelector("#setup-dialog").close());
@@ -1191,6 +1614,7 @@ document.querySelectorAll('input[name="when"]').forEach((radio) => {
 document.querySelector("#setup-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
+  const isEditing = event.currentTarget.dataset.mode === "edit";
   const scheduled = form.get("when") === "scheduled";
   const date = scheduled ? String(form.get("date")) : todayISO;
   const time = scheduled ? String(form.get("time")) : "00:00";
@@ -1199,14 +1623,31 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
     return;
   }
   eventConfig = {
-    id: createId(),
+    ...eventConfig,
+    id: isEditing ? eventConfig.id : createId(),
     title: String(form.get("title")).trim(),
     host: String(form.get("host")).trim(),
     date,
     time,
     startAt: new Date(`${date}T${time}:00`).toISOString(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    coverScene: normalizeCoverScene(String(form.get("coverScene") || "")),
+    coverCaption: normalizeCoverCaption(String(form.get("coverCaption") || "")),
   };
+  if (isEditing) {
+    if (currentGuest !== eventConfig.host) {
+      saveCurrentGuest(eventConfig.host, "host");
+      guestRegistrationComplete = false;
+    }
+    saveEventConfig();
+    event.currentTarget.closest("dialog").close();
+    updateEventView();
+    updateShotCount();
+    renderStickerBoard();
+    if (!guestRegistrationComplete) void registerCurrentGuest().catch(reportGuestRegistrationError);
+    return;
+  }
+
   currentGuest = "";
   currentGuestId = getCurrentGuestId();
   deleteTokens.clear();
@@ -1215,6 +1656,8 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
   shotsTaken = 0;
   rollFinished = false;
   messages = [];
+  eventStickers = [];
+  stickerErrorShown = false;
   resetEventGallery();
   resetEventGuestList();
   document.querySelector("#message-list").replaceChildren();
@@ -1232,6 +1675,8 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
   updateEventView();
   updateShotCount();
   showProfileStage("host", eventConfig.host);
+  renderStickerBoard();
+  void refreshEventStickers();
 });
 
 document.querySelector("#share-event").addEventListener("click", () => {
@@ -1294,6 +1739,7 @@ document.querySelector("#profile-form").addEventListener("submit", (event) => {
   document.body.classList.remove("onboarding-open");
   updateEventView();
   updateShotCount();
+  renderStickerBoard();
   showToast(`Welcome, ${name}.`);
   void refreshEventPhotos();
   void registerCurrentGuest().catch(reportGuestRegistrationError);
@@ -1401,7 +1847,7 @@ document.querySelector("#make-collage").addEventListener("click", () => {
 });
 document.querySelector("#close-collage").addEventListener("click", () => collageDialog.close());
 document.querySelector("#collage-note").addEventListener("input", renderCollage);
-document.querySelector("#save-collage").addEventListener("click", () => window.print());
+document.querySelector("#save-collage").addEventListener("click", () => { void saveCollageJpeg(); });
 
 document.querySelectorAll('input[name="when"]').forEach((radio) => {
   if (radio.value === "today") radio.addEventListener("change", () => { document.querySelector("#event-date").value = todayISO; });
@@ -1411,15 +1857,19 @@ updateEventView();
 updateShotCount();
 updatePhotoCount();
 beginOnboarding();
+renderStickerBoard();
 ensureCurrentGuestId();
 void refreshEventPhotos();
 void refreshEventGuests({ notify: false });
+void refreshEventStickers({ notify: false });
 if (currentGuest) void registerCurrentGuest().catch(reportGuestRegistrationError);
 window.setInterval(() => {
   updateEventView();
+  renderStickerBoard();
   if (document.visibilityState === "visible") {
     void refreshEventPhotos(false);
     void refreshEventGuests();
+    void refreshEventStickers({ notify: false });
     if (currentGuest && !guestRegistrationComplete) {
       void registerCurrentGuest().catch(reportGuestRegistrationError);
     }

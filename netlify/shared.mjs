@@ -4,6 +4,16 @@ import { createHash, timingSafeEqual } from "node:crypto";
 export const MAX_SHOTS = 10;
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const MAX_PROFILE_IMAGE_BYTES = 512 * 1024;
+export const STICKER_OPTIONS = Object.freeze([
+  { id: "strawberry", emoji: "🍓", message: "Can't wait to see you!" },
+  { id: "orange", emoji: "🍊", message: "Counting down the days!" },
+  { id: "sunshine", emoji: "☀️", message: "Sending a little sunshine" },
+  { id: "peach", emoji: "🍑", message: "So excited for this!" },
+  { id: "flower", emoji: "🌷", message: "Saving a seat for you" },
+  { id: "hug", emoji: "🧸", message: "Can't wait to make memories" },
+  { id: "smile", emoji: "🥹", message: "Already smiling" },
+  { id: "letter", emoji: "💌", message: "A happy little hello" },
+]);
 const STORE_NAME = "kodaki-shared-albums";
 const identifierPattern = /^[A-Za-z0-9_-]{1,80}$/;
 const allowedOrigins = new Set([
@@ -86,11 +96,36 @@ export function validateLedger(value) {
     value.shotsUsed < 0 ||
     value.shotsUsed > MAX_SHOTS ||
     !Array.isArray(value.photos) ||
-    value.photos.length !== value.shotsUsed
+    !value.photos.every((photo) =>
+      photo &&
+      typeof photo.id === "string" &&
+      (photo.deletedAt === undefined || photo.deletedAt === null || typeof photo.deletedAt === "string"),
+    )
   ) {
     throw new Error("The shared album shot ledger is invalid.");
   }
-  return value;
+  const activePhotos = value.photos.filter((photo) => photo && !photo.deletedAt);
+  if (activePhotos.length > value.shotsUsed || activePhotos.length > MAX_SHOTS) {
+    throw new Error("The shared album shot ledger is invalid.");
+  }
+  const stickers = value.stickers === undefined ? [] : value.stickers;
+  if (
+    !Array.isArray(stickers) ||
+    !stickers.every((sticker) =>
+      sticker &&
+      isIdentifier(sticker.id) &&
+      STICKER_OPTIONS.some((option) => option.id === sticker.stickerId) &&
+      typeof sticker.day === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(sticker.day) &&
+      typeof sticker.createdAt === "string" &&
+      typeof sticker.guestName === "string",
+    )
+  ) {
+    throw new Error("The shared album sticker list is invalid.");
+  }
+  return activePhotos.length === value.shotsUsed
+    ? value
+    : { ...value, shotsUsed: activePhotos.length };
 }
 
 export async function updateGuestLedger(store, key, update) {

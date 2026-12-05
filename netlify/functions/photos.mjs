@@ -200,7 +200,7 @@ async function savePhoto(request, store) {
   }, 201);
 }
 
-async function deletePhoto(request, store) {
+export async function deletePhoto(request, store) {
   const parsed = await readJson(request);
   if (parsed.error) return jsonResponse(request, { error: parsed.error }, 400);
   const body = parsed.body;
@@ -230,6 +230,7 @@ async function deletePhoto(request, store) {
       result: "deleted",
       next: {
         ...ledger,
+        shotsUsed: Math.max(0, ledger.shotsUsed - 1),
         photos: ledger.photos.map((saved) =>
           saved.id === photoId ? { ...saved, deletedAt: now } : saved,
         ),
@@ -243,11 +244,15 @@ async function deletePhoto(request, store) {
 
   try {
     await store.delete(imageKey(eventId, photoId));
-    return jsonResponse(request, { deleted: true });
+    return jsonResponse(request, {
+      deleted: true,
+      shotsTaken: result.ledger.shotsUsed,
+    });
   } catch (error) {
     console.error("The photo is hidden, but its stored image could not be cleaned up.", error);
     return jsonResponse(request, {
       deleted: true,
+      shotsTaken: result.ledger.shotsUsed,
       cleanupPending: true,
       message: "The photo was removed from the album, but storage cleanup is pending.",
     });

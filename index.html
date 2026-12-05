@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=invite-flow-20261206">
+    <link rel="stylesheet" href="styles.css?v=event-stickers-20261206">
   </head>
   <body>
     <header class="topbar">
@@ -97,6 +97,22 @@
         <div class="lock-host" id="lock-host"></div>
       </section>
 
+      <section class="sticker-lounge" id="sticker-lounge" hidden aria-labelledby="sticker-lounge-title">
+        <div class="sticker-lounge-heading">
+          <div class="eyebrow">A LITTLE COUNTDOWN, TOGETHER</div>
+          <h2 id="sticker-lounge-title">Send a little <em>can't-wait.</em></h2>
+          <p>Pick one postcard sticker each day. Your guests' stickers will decorate the gathering when it begins.</p>
+        </div>
+        <aside class="sticker-encouragement">
+          <span aria-hidden="true">✿</span>
+          <div><strong>Adding a sticker is encouraged!</strong><p>Your little hello will become part of the event backdrop.</p></div>
+          <span aria-hidden="true">✿</span>
+        </aside>
+        <div class="sticker-choices" id="sticker-choices" role="group" aria-label="Choose a daily postcard sticker"></div>
+        <p class="sticker-daily-status" id="sticker-daily-status" aria-live="polite"></p>
+        <div class="sticker-wall" id="sticker-wall" aria-live="polite"></div>
+      </section>
+
       <div id="event-content">
         <section class="event-hero" aria-labelledby="event-title">
           <div class="hero-copy">
@@ -111,12 +127,13 @@
               <span class="guest-count" id="guest-count">Come on in</span>
             </div>
           </div>
-          <div class="hero-art" role="img" aria-label="Friends gathered around a picnic table in the afternoon sun">
+          <div class="hero-art" id="hero-art" data-scene="picnic" role="img" aria-label="Friends gathered around a picnic table in the afternoon sun">
             <div class="art-sun"></div><div class="art-hill art-hill-back"></div><div class="art-hill art-hill-front"></div>
             <div class="art-table"><span></span><i></i></div>
             <div class="art-person person-one"><b></b><i></i></div><div class="art-person person-two"><b></b><i></i></div><div class="art-person person-three"><b></b><i></i></div>
             <div class="art-flower flower-one">✿</div><div class="art-flower flower-two">✿</div>
-            <div class="art-caption">the long way around<br><span id="art-time">today, in the moment</span></div>
+            <div class="hero-sticker-layer" id="hero-sticker-layer" aria-hidden="true"></div>
+            <div class="art-caption"><span id="art-caption-text">the long way around</span><br><span id="art-time">today, in the moment</span></div>
             <span class="art-tape"></span>
           </div>
         </section>
@@ -229,6 +246,17 @@
         <input id="event-name" name="title" maxlength="60" required>
         <label for="host-input">Your name</label>
         <input id="host-input" name="host" maxlength="40" required>
+        <label for="cover-scene">Cover illustration</label>
+        <select id="cover-scene" name="coverScene">
+          <option value="picnic">Picnic afternoon</option>
+          <option value="garden">Garden day</option>
+          <option value="golden-hour">Golden hour</option>
+          <option value="moonlit">Moonlit gathering</option>
+          <option value="citrus">Citrus brunch</option>
+        </select>
+        <label for="cover-caption">Words on the cover</label>
+        <input id="cover-caption" name="coverCaption" maxlength="40" placeholder="the long way around">
+        <p class="dialog-footnote">Choose the scene and a little phrase that feels like your gathering.</p>
         <fieldset class="when-choice"><legend>When is it?</legend><label class="radio-choice"><input type="radio" name="when" value="today" checked><span>Today</span></label><label class="radio-choice"><input type="radio" name="when" value="scheduled"><span>Choose a day</span></label></fieldset>
         <div class="event-datetime" id="event-datetime" hidden><label for="event-date">Event date</label><input id="event-date" name="date" type="date"><label for="event-time">Starts at</label><input id="event-time" name="time" type="time" value="08:00"></div>
         <p class="dialog-footnote">Event time follows your device's local time zone.</p>
@@ -256,11 +284,11 @@
         <span class="selected-hint" id="selected-hint">Choose at least 2 photos</span>
       </div>
       <button class="button button-dark save-collage" id="save-collage" type="button" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 16v3.5h14V16"/></svg> Save collage
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 16v3.5h14V16"/></svg> Download JPEG
       </button>
-      <p class="save-hint">Opens your phone's print menu — choose “Save as PDF” to keep it.</p>
+      <p class="save-hint">Downloads your collage as a JPEG image.</p>
     </dialog>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-    <script src="app.js?v=invite-flow-20261206" defer></script>
+    <script src="app.js?v=event-stickers-20261206" defer></script>
   </body>
 </html>
