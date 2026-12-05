@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f1e8">
+    <meta name="description" content="A shared little corner for the photos, people, and moments that make a gathering yours.">
+    <title>Kodaki — a little proof we were here</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Kodaki home"><span class="wordmark-icon">OK</span> kodaki</a>
+      <div class="topbar-note"><span class="live-dot"></span> A shared photo album</div>
+      <div class="topbar-actions">
+        <button class="text-button" id="manage-event" type="button" aria-label="Set up event">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2.9Z"/></svg>
+          <span>Event</span>
+        </button>
+        <button class="text-button" id="share-event" type="button" aria-label="Choose invitation link or QR code">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>
+          <span>Invite</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="event-lock" id="event-lock" hidden aria-live="polite">
+        <div class="lock-flower">✳</div>
+        <div class="eyebrow">SAVE THE DATE</div>
+        <h1 id="lock-title">This little gathering<br>hasn't started <em>yet.</em></h1>
+        <p id="lock-description">The camera opens when the day begins. Come back then to leave your little memories.</p>
+        <div class="lock-date" id="lock-date"></div>
+        <div class="lock-host" id="lock-host"></div>
+      </section>
+
+      <div id="event-content">
+        <section class="event-hero" aria-labelledby="event-title">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span><span id="event-date-label">TODAY</span><span class="eyebrow-dot">·</span><span id="event-place">A GATHERING</span></div>
+            <h1 id="event-title">A Sunday<br>worth <em>keeping.</em></h1>
+            <p class="hero-description">Good food, familiar faces, and nowhere else to be. Leave the phone down — except for the good bits.</p>
+            <div class="host-row">
+              <div class="host-avatar" id="host-initial" aria-hidden="true">M</div>
+              <div><span class="host-caption">YOUR HOST</span><strong id="host-name">Mina Chen</strong></div>
+              <span class="host-divider"></span>
+              <div class="guest-stack" aria-label="Guests at this gathering">
+                <span class="guest-avatar guest-a">J</span><span class="guest-avatar guest-b">A</span><span class="guest-avatar guest-c">L</span><span class="guest-more">+</span>
+              </div>
+              <span class="guest-count" id="guest-count">Come on in</span>
+            </div>
+          </div>
+          <div class="hero-art" role="img" aria-label="Friends gathered around a picnic table in the afternoon sun">
+            <div class="art-sun"></div><div class="art-hill art-hill-back"></div><div class="art-hill art-hill-front"></div>
+            <div class="art-table"><span></span><i></i></div>
+            <div class="art-person person-one"><b></b><i></i></div><div class="art-person person-two"><b></b><i></i></div><div class="art-person person-three"><b></b><i></i></div>
+            <div class="art-flower flower-one">✿</div><div class="art-flower flower-two">✿</div>
+            <div class="art-caption">the long way around<br><span id="art-time">today, in the moment</span></div>
+            <span class="art-tape"></span>
+          </div>
+        </section>
+
+        <section class="join-strip" id="join-strip" aria-label="Your guest profile" hidden>
+          <div><span class="eyebrow">BEFORE YOU BEGIN</span><strong id="welcome-name">Welcome to the gathering.</strong><p>Your name will appear with the photos you take.</p></div>
+          <button class="button button-soft" id="change-name" type="button">Change name</button>
+        </section>
+
+        <section class="capture-panel" aria-labelledby="capture-title">
+          <div class="capture-intro">
+            <div class="capture-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            </div>
+            <div>
+              <h2 id="capture-title">Your little camera</h2>
+              <p>Ten frames. Make them count.</p>
+            </div>
+          </div>
+          <div class="capture-action">
+            <div class="shot-meter" aria-live="polite">
+              <span class="shot-number"><strong id="shots-left">10</strong><span> / 10</span></span>
+              <span class="shot-label">shots left</span>
+              <div class="shot-track" aria-hidden="true"><span id="shot-progress"></span></div>
+            </div>
+            <button class="button button-dark" id="open-camera" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span id="camera-button-label">Take a photo</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="finish-panel" id="finish-panel" hidden>
+          <div><span class="eyebrow">WHEN YOU'RE READY</span><strong id="finish-title">That's a lovely little roll.</strong><p>Finish your photos to leave a note for everyone.</p></div>
+          <button class="button button-soft" id="finish-roll" type="button">Finish &amp; leave a note</button>
+        </section>
+
+        <section class="message-panel" id="message-panel" hidden aria-labelledby="message-title">
+          <div class="message-heading"><div><div class="eyebrow">A LITTLE NOTE FOR EVERYONE</div><h2 id="message-title">Leave a <em>message.</em></h2></div><span class="message-sparkle">✳</span></div>
+          <form id="message-form">
+            <label class="sr-only" for="guest-message">Your message for the gathering</label>
+            <textarea id="guest-message" maxlength="280" rows="3" placeholder="A thought, a thank you, a moment you want to keep…"></textarea>
+            <div class="message-actions"><span id="message-count">0 / 280</span><button class="button button-dark" type="submit">Leave my note</button></div>
+          </form>
+          <div class="message-list" id="message-list" aria-live="polite"></div>
+        </section>
+
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">THE GOOD BITS</div>
+            <h2>Little moments, <em>together.</em></h2>
+            <p class="section-subtitle">A shared album from everyone who was there.</p>
+          </div>
+          <div class="gallery-tools">
+            <span class="photo-total"><span class="live-dot"></span><span id="photo-count">5</span> photos</span>
+            <button class="button button-soft" id="make-collage" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>
+              Make a collage <span class="button-count" id="selected-count">0</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="gallery-grid" id="gallery" aria-label="Shared event photos">
+          <article class="photo-card photo-card-large" data-photo-id="1">
+            <img src="https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Friends celebrating together outdoors" loading="lazy">
+            <button class="photo-select" type="button" aria-label="Select photo by Jules for collage" aria-pressed="false"></button>
+            <div class="photo-caption"><span class="caption-avatar avatar-jules">J</span><span><strong>Jules</strong><small>4:12 pm</small></span><span class="photo-heart">♡</span></div>
+          </article>
+          <article class="photo-card photo-card-tall" data-photo-id="2">
+            <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="A table filled with a shared meal" loading="lazy">
+            <button class="photo-select" type="button" aria-label="Select photo by Alex for collage" aria-pressed="false"></button>
+            <div class="photo-caption"><span class="caption-avatar avatar-alex">A</span><span><strong>Alex</strong><small>4:28 pm</small></span><span class="photo-heart">♡</span></div>
+          </article>
+          <article class="photo-card" data-photo-id="3">
+            <img src="https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Sun shining through a garden" loading="lazy">
+            <button class="photo-select" type="button" aria-label="Select photo by Mina for collage" aria-pressed="false"></button>
+            <div class="photo-caption"><span class="caption-avatar avatar-mina">M</span><span><strong>Mina</strong><small>4:46 pm</small></span><span class="photo-heart">♡</span></div>
+          </article>
+          <article class="photo-card" data-photo-id="4">
+            <img src="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Soft evening light over a meadow" loading="lazy">
+            <button class="photo-select" type="button" aria-label="Select photo by Theo for collage" aria-pressed="false"></button>
+            <div class="photo-caption"><span class="caption-avatar avatar-theo">T</span><span><strong>Theo</strong><small>5:03 pm</small></span><span class="photo-heart">♡</span></div>
+          </article>
+          <article class="photo-card photo-card-large photo-card-last" data-photo-id="5">
+            <img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="A peaceful walk through a green landscape" loading="lazy">
+            <button class="photo-select" type="button" aria-label="Select photo by Nia for collage" aria-pressed="false"></button>
+            <div class="photo-caption"><span class="caption-avatar avatar-nia">N</span><span><strong>Nia</strong><small>5:21 pm</small></span><span class="photo-heart">♡</span></div>
+          </article>
+        </section>
+        <div class="gallery-footer"><span class="footer-flower">✳</span> The best photos are the ones you almost missed.</div>
+      </div>
+    </main>
+
+    <footer class="site-footer"><a class="wordmark footer-mark" href="#"><span class="wordmark-icon">OK</span> kodaki</a><span>Made for being here.</span><span class="footer-host" id="footer-host">A little album hosted by Mina</span></footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <dialog class="camera-dialog" id="camera-dialog" aria-labelledby="camera-dialog-title">
+      <div class="dialog-top"><span class="eyebrow">FRAME NO. <span id="frame-number">01</span> OF 10</span><button class="icon-button" id="close-camera" type="button" aria-label="Close camera">×</button></div>
+      <h2 id="camera-dialog-title">Find your little moment.</h2>
+      <div class="camera-view" id="camera-view">
+        <video id="camera-video" autoplay playsinline aria-label="Camera preview"></video>
+        <div class="camera-placeholder" id="camera-placeholder"><span class="placeholder-icon">✳</span><span>Point at something<br>you want to remember.</span></div>
+      </div>
+      <p class="camera-message" id="camera-message">Kodaki only takes photos with your camera. No uploads, just moments.</p>
+      <div class="camera-controls"><span class="shutter-hint" id="camera-hint">Camera access required</span><button class="shutter-button" id="capture-photo" type="button" aria-label="Capture photo" disabled><span></span></button><span class="shutter-hint">tap to capture</span></div>
+    </dialog>
+
+    <dialog class="setup-dialog" id="setup-dialog" aria-labelledby="setup-title">
+      <div class="dialog-top"><span class="eyebrow">MAKE A LITTLE GATHERING</span><button class="icon-button" id="close-setup" type="button" aria-label="Close event setup">×</button></div>
+      <h2 id="setup-title">Set the <em>when.</em></h2>
+      <p class="dialog-copy">Your guests can open their camera once the event begins.</p>
+      <form id="setup-form">
+        <label for="event-name">Gathering name</label>
+        <input id="event-name" name="title" maxlength="60" required>
+        <label for="host-input">Your name</label>
+        <input id="host-input" name="host" maxlength="40" required>
+        <fieldset class="when-choice"><legend>When is it?</legend><label class="radio-choice"><input type="radio" name="when" value="today" checked><span>Today</span></label><label class="radio-choice"><input type="radio" name="when" value="scheduled"><span>Choose a day</span></label></fieldset>
+        <div class="event-datetime" id="event-datetime" hidden><label for="event-date">Event date</label><input id="event-date" name="date" type="date"><label for="event-time">Starts at</label><input id="event-time" name="time" type="time" value="08:00"></div>
+        <p class="dialog-footnote">Event time follows your device's local time zone.</p>
+        <button class="button button-dark dialog-submit" type="submit">Save event</button>
+      </form>
+    </dialog>
+
+    <dialog class="invite-dialog" id="invite-dialog" aria-labelledby="invite-title">
+      <div class="dialog-top"><span class="eyebrow">LET YOUR PEOPLE IN</span><button class="icon-button" id="close-invite" type="button" aria-label="Close invitations">×</button></div>
+      <h2 id="invite-title">Invite your <em>people.</em></h2>
+      <p class="dialog-copy">Share a link or let them scan this code. It opens when the event begins.</p>
+      <div class="invite-tabs" role="tablist" aria-label="Invitation format"><button class="invite-tab is-active" id="link-tab" type="button" role="tab" aria-selected="true">Link</button><button class="invite-tab" id="qr-tab" type="button" role="tab" aria-selected="false">QR code</button></div>
+      <section id="link-panel" class="invite-panel" role="tabpanel" aria-labelledby="link-tab"><label for="invite-link">Your event link</label><div class="link-row"><input id="invite-link" readonly><button class="button button-dark" id="copy-invite" type="button">Copy</button></div></section>
+      <section id="qr-panel" class="invite-panel qr-panel" role="tabpanel" aria-labelledby="qr-tab" hidden><div id="qr-code" aria-label="QR code for the event invitation"></div><p>Scan to open the event invitation.</p><button class="button button-soft" id="download-qr" type="button" disabled>Save QR image</button></section>
+    </dialog>
+
+    <dialog class="name-dialog" id="name-dialog" aria-labelledby="name-title">
+      <div class="dialog-top"><span class="eyebrow">YOU'RE INVITED</span><button class="icon-button" id="close-name" type="button" aria-label="Close name prompt">×</button></div>
+      <h2 id="name-title">First, <em>your name.</em></h2>
+      <p class="dialog-copy">Let the group know who is behind the camera.</p>
+      <form id="name-form"><label for="guest-name">Your name</label><input id="guest-name" name="name" maxlength="40" autocomplete="name" placeholder="What should we call you?" required><button class="button button-dark dialog-submit" type="submit">Join the gathering</button></form>
+    </dialog>
+
+    <dialog class="collage-dialog" id="collage-dialog" aria-labelledby="collage-title">
+      <div class="dialog-top"><span class="eyebrow">A LITTLE SOMETHING TO KEEP</span><button class="icon-button" id="close-collage" type="button" aria-label="Close collage">×</button></div>
+      <h2 id="collage-title">Your day, <em>in pieces.</em></h2>
+      <p class="collage-instruction" id="collage-instruction">Pick 2–10 photos from the album to make a collage.</p>
+      <div class="collage-preview" id="collage-preview" aria-live="polite"><div class="collage-empty"><span>✳</span><p>Your collage will find its shape here.</p></div></div>
+      <div class="collage-options">
+        <label for="collage-note">A little note</label>
+        <input id="collage-note" type="text" maxlength="42" placeholder="A Sunday worth keeping">
+        <span class="selected-hint" id="selected-hint">Choose at least 2 photos</span>
+      </div>
+      <button class="button button-dark save-collage" id="save-collage" type="button" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 16v3.5h14V16"/></svg> Save collage
+      </button>
+      <p class="save-hint">Opens your phone's print menu — choose “Save as PDF” to keep it.</p>
+    </dialog>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>
