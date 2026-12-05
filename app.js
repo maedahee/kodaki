@@ -22,6 +22,7 @@ const cameraVideo = document.querySelector("#camera-video");
 const cameraView = document.querySelector("#camera-view");
 const cameraPlaceholder = document.querySelector("#camera-placeholder");
 const captureButton = document.querySelector("#capture-photo");
+const cameraSwitchButton = document.querySelector("#switch-camera");
 const profileCameraDialog = document.querySelector("#profile-camera-dialog");
 const profileVideo = document.querySelector("#profile-video");
 const profileCameraView = document.querySelector("#profile-camera-view");
@@ -34,6 +35,7 @@ let joinNotificationTimer;
 let joinNotificationHideTimer;
 let introTimer;
 let cameraStream = null;
+let cameraFacingMode = "environment";
 let profileCameraStream = null;
 let eventConfig = loadEventConfig();
 let shotsTaken = 0;
@@ -815,7 +817,73 @@ function stopCamera() {
   }
   cameraVideo.srcObject = null;
   cameraView.classList.remove("is-live");
+  cameraPlaceholder.hidden = false;
   captureButton.disabled = true;
+  cameraSwitchButton.disabled = true;
+}
+
+async function startCamera(facingMode) {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+  }
+  cameraVideo.srcObject = null;
+  cameraView.classList.remove("is-live");
+  cameraPlaceholder.hidden = false;
+  captureButton.disabled = true;
+  cameraSwitchButton.disabled = true;
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facingMode } },
+      audio: false,
+    });
+    if (!cameraDialog.open) {
+      stream.getTracks().forEach((track) => track.stop());
+      return false;
+    }
+
+    cameraStream = stream;
+    cameraVideo.srcObject = stream;
+    await cameraVideo.play();
+    if (!cameraDialog.open) {
+      stopCamera();
+      return false;
+    }
+
+    const cameraTrack = stream.getVideoTracks()[0];
+    const activeFacingMode = cameraTrack && typeof cameraTrack.getSettings === "function"
+      ? cameraTrack.getSettings().facingMode
+      : "";
+    cameraFacingMode = activeFacingMode === "user" || activeFacingMode === "environment"
+      ? activeFacingMode
+      : facingMode;
+    cameraView.classList.add("is-live");
+    cameraPlaceholder.hidden = true;
+    captureButton.disabled = false;
+    cameraSwitchButton.disabled = false;
+    cameraSwitchButton.textContent = cameraFacingMode === "environment"
+      ? "Switch to front camera"
+      : "Switch to rear camera";
+    document.querySelector("#camera-message").textContent = cameraFacingMode === facingMode
+      ? "Kodaki only takes photos with your camera. No uploads, just moments."
+      : `The ${facingMode === "user" ? "front" : "rear"} camera isn't available. Using the ${cameraFacingMode === "user" ? "front" : "rear"} camera instead.`;
+    document.querySelector("#camera-hint").textContent = "Your camera is ready";
+    return true;
+  } catch (error) {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    if (cameraStream === stream) cameraStream = null;
+    cameraVideo.srcObject = null;
+    cameraView.classList.remove("is-live");
+    cameraPlaceholder.hidden = false;
+    captureButton.disabled = true;
+    cameraSwitchButton.disabled = !cameraDialog.open;
+    document.querySelector("#camera-message").textContent = "Camera access is required to take a Kodaki photo. Check your browser permissions and try again.";
+    document.querySelector("#camera-hint").textContent = "No photo-library uploads";
+    console.error("Could not start the event camera.", error);
+    return false;
+  }
 }
 
 async function openCamera() {
@@ -830,25 +898,31 @@ async function openCamera() {
   cameraDialog.showModal();
   cameraPlaceholder.hidden = false;
   captureButton.disabled = true;
+  cameraSwitchButton.disabled = true;
+  cameraSwitchButton.textContent = cameraFacingMode === "environment"
+    ? "Switch to front camera"
+    : "Switch to rear camera";
   document.querySelector("#camera-message").textContent = "Kodaki only takes photos with your camera. No uploads, just moments.";
   document.querySelector("#camera-hint").textContent = "Camera access required";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     document.querySelector("#camera-message").textContent = "Camera access needs a secure connection (HTTPS). Open this event over HTTPS and allow camera access.";
     return;
   }
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-    cameraVideo.srcObject = cameraStream;
-    cameraView.classList.add("is-live");
-    cameraPlaceholder.hidden = true;
-    await cameraVideo.play();
-    captureButton.disabled = false;
-    document.querySelector("#camera-hint").textContent = "Your camera is ready";
-  } catch (error) {
-    stopCamera();
-    document.querySelector("#camera-message").textContent = "Camera access is required to take a Kodaki photo. Check your browser permissions and try again.";
-    document.querySelector("#camera-hint").textContent = "No photo-library uploads";
-    console.error("Could not start the event camera.", error);
+  await startCamera(cameraFacingMode);
+}
+
+async function switchCamera() {
+  if (cameraSwitchButton.disabled) return;
+  const previousFacingMode = cameraFacingMode;
+  const nextFacingMode = cameraFacingMode === "environment" ? "user" : "environment";
+  document.querySelector("#camera-message").textContent = "Switching cameras…";
+  document.querySelector("#camera-hint").textContent = "Switching cameras…";
+  const switched = await startCamera(nextFacingMode);
+  if (!switched && cameraDialog.open) {
+    const restored = await startCamera(previousFacingMode);
+    if (restored) {
+      document.querySelector("#camera-message").textContent = `The ${nextFacingMode === "user" ? "front" : "rear"} camera isn't available. Staying with the ${previousFacingMode === "user" ? "front" : "rear"} camera.`;
+    }
   }
 }
 
@@ -1211,6 +1285,7 @@ document.querySelector("#change-name").addEventListener("click", () => {
 document.querySelector("#open-camera").addEventListener("click", openCamera);
 document.querySelector("#start-capturing").addEventListener("click", openCamera);
 document.querySelector("#close-camera").addEventListener("click", () => cameraDialog.close());
+cameraSwitchButton.addEventListener("click", switchCamera);
 cameraDialog.addEventListener("close", stopCamera);
 captureButton.addEventListener("click", async () => {
   if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {

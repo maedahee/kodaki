@@ -150,6 +150,10 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 .camera-view video { display: none; width: 100%; height: 100%; object-fit: cover; }
 .camera-view.is-live video { display: block; }
 .camera-placeholder { position: absolute; display: grid; justify-items: center; gap: 10px; color: #77776b; font-family: var(--display); font-size: 14px; font-style: italic; line-height: 1.45; text-align: center; }
+.camera-switch-row { display: flex; justify-content: center; margin-top: 10px; }
+.camera-switch-button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 18px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 10px; cursor: pointer; }
+.camera-switch-button:hover:not(:disabled) { border-color: var(--olive); color: var(--olive-dark); }
+.camera-switch-button:disabled { cursor: not-allowed; opacity: .55; }
 .placeholder-icon { color: var(--clay); font-family: var(--body); font-size: 24px; }
 .camera-message { margin: 13px 0 0; color: var(--ink-soft); font-size: 10px; text-align: center; }
 .camera-controls { position: relative; display: flex; align-items: center; justify-content: center; margin-top: 20px; min-height: 54px; }
