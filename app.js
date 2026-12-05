@@ -194,10 +194,28 @@ function showOnboardingStage(stageId) {
   });
 }
 
+function hasDirectInvitation() {
+  const params = new URLSearchParams(window.location.search);
+  const eventId = params.get("eventId");
+  const date = params.get("eventDate");
+  const time = params.get("eventTime");
+  const start = params.get("eventStart");
+  return Boolean(
+    eventId &&
+    date &&
+    time &&
+    !Number.isNaN(new Date(start || `${date}T${time}:00`).getTime()),
+  );
+}
+
 function beginOnboarding() {
   if (currentGuest) {
     onboardingScreen.hidden = true;
     document.body.classList.remove("onboarding-open");
+    return;
+  }
+  if (hasDirectInvitation()) {
+    showProfileStage("guest");
     return;
   }
   showOnboardingStage("intro-stage");
