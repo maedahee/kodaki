@@ -564,28 +564,30 @@ function updatePhotoCount() {
 }
 
 function renderStickerBackdrop() {
-  const layer = document.querySelector("#hero-sticker-layer");
-  if (!layer) return;
-  const visibleStickers = eventStickers.slice(0, 48);
-  layer.replaceChildren();
-  layer.hidden = visibleStickers.length === 0;
-  visibleStickers.forEach((sticker, index) => {
-    const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
-    if (!option) return;
-    const badge = document.createElement("span");
-    badge.className = "hero-event-sticker";
-    badge.textContent = option.emoji;
-    badge.style.left = `${6 + ((index * 37 + 11) % 86)}%`;
-    badge.style.top = `${7 + ((index * 29 + 13) % 78)}%`;
-    badge.style.transform = `rotate(${((index % 5) - 2) * 7}deg)`;
-    layer.append(badge);
-  });
+  const layers = [
+    document.querySelector("#lock-sticker-layer"),
+    document.querySelector("#hero-sticker-layer"),
+  ].filter(Boolean);
+  const visibleStickers = eventStickers.slice(0, 8);
+
+  for (const layer of layers) {
+    layer.replaceChildren();
+    layer.hidden = visibleStickers.length === 0;
+    visibleStickers.forEach((sticker, index) => {
+      const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
+      if (!option) return;
+      const badge = document.createElement("span");
+      badge.className = "title-event-sticker";
+      badge.dataset.slot = String(index);
+      badge.textContent = option.emoji;
+      layer.append(badge);
+    });
+  }
 }
 
 function renderStickerBoard() {
   const lounge = document.querySelector("#sticker-lounge");
   const choices = document.querySelector("#sticker-choices");
-  const wall = document.querySelector("#sticker-wall");
   const status = document.querySelector("#sticker-daily-status");
   const isBeforeEvent = eventStart().getTime() > Date.now();
   lounge.hidden = !currentGuest || !isBeforeEvent;
@@ -616,37 +618,8 @@ function renderStickerBoard() {
   status.textContent = alreadyPosted
     ? "Your postcard is up for today. Come back tomorrow for another!"
     : guestRegistrationComplete
-      ? "Pick one little hello for today — it will join the event backdrop."
+      ? "Pick one little hello for today — it will circle the event title."
       : "Getting your postcard ready…";
-
-  wall.replaceChildren();
-  const visibleStickers = eventStickers.slice(0, 48);
-  if (visibleStickers.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "sticker-wall-empty";
-    empty.textContent = "Your postcard wall is ready for its first hello.";
-    wall.append(empty);
-    return;
-  }
-
-  for (const sticker of visibleStickers) {
-    const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
-    if (!option) continue;
-    const card = document.createElement("article");
-    card.className = "sticker-postcard";
-    const emoji = document.createElement("span");
-    emoji.className = "sticker-postcard-emoji";
-    emoji.textContent = option.emoji;
-    const copy = document.createElement("div");
-    copy.className = "sticker-postcard-copy";
-    const message = document.createElement("strong");
-    message.textContent = option.message;
-    const author = document.createElement("small");
-    author.textContent = `${sticker.guestName} · ${sticker.day}`;
-    copy.append(message, author);
-    card.append(emoji, copy);
-    wall.append(card);
-  }
 }
 
 function createPhotoCard(photo) {

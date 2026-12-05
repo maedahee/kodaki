@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=event-stickers-20261206">
+    <link rel="stylesheet" href="styles.css?v=title-stickers-20261206">
   </head>
   <body>
     <header class="topbar">
@@ -91,7 +91,10 @@
       <section class="event-lock" id="event-lock" hidden aria-live="polite">
         <div class="lock-flower">✳</div>
         <div class="eyebrow">SAVE THE DATE</div>
-        <h1 id="lock-title">This little gathering<br>hasn't started <em>yet.</em></h1>
+        <div class="lock-title-wrap">
+          <div class="title-sticker-layer" id="lock-sticker-layer" aria-hidden="true"></div>
+          <h1 id="lock-title">This little gathering<br>hasn't started <em>yet.</em></h1>
+        </div>
         <p id="lock-description">The camera opens when the day begins. Come back then to leave your little memories.</p>
         <div class="lock-date" id="lock-date"></div>
         <div class="lock-host" id="lock-host"></div>
@@ -101,23 +104,25 @@
         <div class="sticker-lounge-heading">
           <div class="eyebrow">A LITTLE COUNTDOWN, TOGETHER</div>
           <h2 id="sticker-lounge-title">Send a little <em>can't-wait.</em></h2>
-          <p>Pick one postcard sticker each day. Your guests' stickers will decorate the gathering when it begins.</p>
+          <p>Pick one postcard sticker each day. Everyone's stickers will gather around the event title.</p>
         </div>
         <aside class="sticker-encouragement">
           <span aria-hidden="true">✿</span>
-          <div><strong>Adding a sticker is encouraged!</strong><p>Your little hello will become part of the event backdrop.</p></div>
+          <div><strong>Adding a sticker is encouraged!</strong><p>Your little hello will join the title's sticker circle.</p></div>
           <span aria-hidden="true">✿</span>
         </aside>
         <div class="sticker-choices" id="sticker-choices" role="group" aria-label="Choose a daily postcard sticker"></div>
         <p class="sticker-daily-status" id="sticker-daily-status" aria-live="polite"></p>
-        <div class="sticker-wall" id="sticker-wall" aria-live="polite"></div>
       </section>
 
       <div id="event-content">
         <section class="event-hero" aria-labelledby="event-title">
           <div class="hero-copy">
             <div class="eyebrow"><span class="eyebrow-line"></span><span id="event-date-label">TODAY</span><span class="eyebrow-dot">·</span><span id="event-place">A GATHERING</span></div>
-            <h1 id="event-title">A Sunday<br>worth <em>keeping.</em></h1>
+            <div class="hero-title-wrap">
+              <div class="title-sticker-layer" id="hero-sticker-layer" aria-hidden="true"></div>
+              <h1 id="event-title">A Sunday<br>worth <em>keeping.</em></h1>
+            </div>
             <p class="hero-description">Good food, familiar faces, and nowhere else to be. Leave the phone down — except for the good bits.</p>
             <div class="host-row">
               <div class="host-avatar" id="host-initial" aria-hidden="true">M</div>
@@ -132,7 +137,6 @@
             <div class="art-table"><span></span><i></i></div>
             <div class="art-person person-one"><b></b><i></i></div><div class="art-person person-two"><b></b><i></i></div><div class="art-person person-three"><b></b><i></i></div>
             <div class="art-flower flower-one">✿</div><div class="art-flower flower-two">✿</div>
-            <div class="hero-sticker-layer" id="hero-sticker-layer" aria-hidden="true"></div>
             <div class="art-caption"><span id="art-caption-text">the long way around</span><br><span id="art-time">today, in the moment</span></div>
             <span class="art-tape"></span>
           </div>
@@ -289,6 +293,6 @@
       <p class="save-hint">Downloads your collage as a JPEG image.</p>
     </dialog>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-    <script src="app.js?v=event-stickers-20261206" defer></script>
+    <script src="app.js?v=title-stickers-20261206" defer></script>
   </body>
 </html>
