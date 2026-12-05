@@ -1,5 +1,7 @@
 const MAX_SHOTS = 10;
 const EVENT_STORAGE_KEY = "kodaki-event";
+const NETLIFY_API_ORIGIN = "https://kodaki-preview-cfb0e1dc.netlify.app";
+const MAX_CAPTURE_DIMENSION = 1600;
 const today = new Date();
 const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 const defaultEvent = {
@@ -13,6 +15,7 @@ const defaultEvent = {
 };
 
 const toast = document.querySelector("#toast");
+const joinNotification = document.querySelector("#join-notification");
 const gallery = document.querySelector("#gallery");
 const cameraDialog = document.querySelector("#camera-dialog");
 const cameraVideo = document.querySelector("#camera-video");
@@ -27,6 +30,8 @@ const onboardingScreen = document.querySelector("#onboarding-screen");
 const collageDialog = document.querySelector("#collage-dialog");
 const inviteDialog = document.querySelector("#invite-dialog");
 let toastTimer;
+let joinNotificationTimer;
+let joinNotificationHideTimer;
 let introTimer;
 let cameraStream = null;
 let profileCameraStream = null;
@@ -36,8 +41,21 @@ let rollFinished = false;
 let selectedPhotos = new Set();
 let messages = [];
 let currentGuest = getCurrentGuest();
+let currentGuestId = getCurrentGuestId();
 let currentProfileRole = getCurrentProfileRole();
 let currentProfilePhoto = getCurrentProfilePhoto();
+let deleteTokens = new Map();
+let galleryRevision = 0;
+let photoRefreshInFlight = false;
+let photoStorageErrorShown = false;
+let eventGuests = [];
+let knownGuestIds = new Set();
+let eventGuestsInitialized = false;
+let guestRefreshInFlight = false;
+let guestRegistrationInFlight = false;
+let guestRegistrationComplete = false;
+let guestRegistrationErrorShown = false;
+let guestListErrorShown = false;
 let pendingProfileRole = "guest";
 let pendingProfilePhoto = null;
 let skipProfilePhoto = false;
@@ -48,11 +66,122 @@ function createId() {
     : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function createDeleteToken() {
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function getPhotoServiceOrigin() {
+  const hostname = window.location.hostname.toLowerCase();
+  if (
+    hostname.endsWith(".netlify.app") ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1"
+  ) {
+    return window.location.origin;
+  }
+  return NETLIFY_API_ORIGIN;
+}
+
+function photoServiceUrl(functionName, params = {}) {
+  const url = new URL(`/.netlify/functions/${functionName}`, getPhotoServiceOrigin());
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value);
+  }
+  return url;
+}
+
+async function getPhotoServiceError(response, fallback) {
+  try {
+    const result = await response.json();
+    if (result && typeof result.error === "string") return result.error;
+  } catch (error) {
+    console.error("Could not read the shared photo service response.", error);
+  }
+  return fallback;
+}
+
 function showToast(message) {
   toast.textContent = message;
   toast.classList.add("is-visible");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2800);
+}
+
+function showJoinNotification(guests) {
+  const names = guests.map((guest) => guest.name).filter(Boolean);
+  if (names.length === 0) return;
+  const message = names.length === 1
+    ? `${names[0]} just joined the gathering.`
+    : `${names.length} people just joined the gathering.`;
+
+  clearTimeout(joinNotificationTimer);
+  clearTimeout(joinNotificationHideTimer);
+  joinNotification.textContent = message;
+  joinNotification.hidden = false;
+  joinNotification.classList.add("is-visible");
+  joinNotificationTimer = window.setTimeout(() => {
+    joinNotification.classList.remove("is-visible");
+    joinNotificationHideTimer = window.setTimeout(() => {
+      joinNotification.hidden = true;
+    }, 220);
+  }, 4200);
+}
+
+function renderGuestStack(guests) {
+  const stack = document.querySelector(".guest-stack");
+  const colors = ["guest-a", "guest-b", "guest-c"];
+  stack.replaceChildren();
+  stack.setAttribute("aria-label", `${guests.length} ${guests.length === 1 ? "guest has" : "guests have"} joined`);
+
+  for (const [index, guest] of guests.slice(0, 3).entries()) {
+    const avatar = document.createElement("span");
+    avatar.className = `guest-avatar ${colors[index]}`;
+    avatar.title = guest.name;
+    avatar.setAttribute("role", "listitem");
+    avatar.setAttribute("aria-label", guest.name);
+    avatar.textContent = guest.name.trim().charAt(0).toUpperCase() || "?";
+    if (guest.hasProfilePhoto) {
+      const image = document.createElement("img");
+      image.src = photoServiceUrl("profile", {
+        eventId: eventConfig.id,
+        guestId: guest.id,
+      }).toString();
+      image.alt = "";
+      image.addEventListener("error", () => image.remove(), { once: true });
+      avatar.append(image);
+    }
+    stack.append(avatar);
+  }
+
+  const extraGuests = guests.length - 3;
+  if (extraGuests > 0) {
+    const more = document.createElement("span");
+    more.className = "guest-more";
+    more.textContent = `+${extraGuests}`;
+    more.setAttribute("role", "listitem");
+    more.setAttribute("aria-label", `${extraGuests} more ${extraGuests === 1 ? "guest" : "guests"}`);
+    stack.append(more);
+  }
+
+  document.querySelector("#guest-count").textContent = guests.length
+    ? `${guests.length} here`
+    : currentGuest ? "You're here" : "Come on in";
+}
+
+function resetEventGuestList() {
+  eventGuests = [];
+  knownGuestIds.clear();
+  eventGuestsInitialized = false;
+  guestRegistrationComplete = false;
+  guestRegistrationErrorShown = false;
+  guestListErrorShown = false;
+  clearTimeout(joinNotificationTimer);
+  clearTimeout(joinNotificationHideTimer);
+  joinNotification.classList.remove("is-visible");
+  joinNotification.hidden = true;
+  renderGuestStack(eventGuests);
 }
 
 function showOnboardingStage(stageId) {
@@ -176,6 +305,78 @@ function getGuestStorageKey() {
   return `kodaki-guest-${eventConfig.id}`;
 }
 
+function getGuestIdStorageKey() {
+  return `kodaki-guest-id-${eventConfig.id}`;
+}
+
+function getDeleteTokenStorageKey(eventId = eventConfig.id) {
+  return `kodaki-delete-tokens-${eventId}`;
+}
+
+function getCurrentGuestId() {
+  try {
+    return localStorage.getItem(getGuestIdStorageKey()) || "";
+  } catch (error) {
+    console.error("Could not read the saved Kodaki guest ID.", error);
+    return "";
+  }
+}
+
+function ensureCurrentGuestId() {
+  if (!currentGuestId) currentGuestId = createId();
+  try {
+    localStorage.setItem(getGuestIdStorageKey(), currentGuestId);
+  } catch (error) {
+    console.error("Could not save the Kodaki guest ID on this device.", error);
+    showToast("Your guest ID could not be saved in this browser.");
+  }
+  return currentGuestId;
+}
+
+function getDeleteToken(photoId, eventId = eventConfig.id) {
+  const tokenKey = `${eventId}:${photoId}`;
+  if (deleteTokens.has(tokenKey)) return deleteTokens.get(tokenKey);
+  try {
+    const saved = JSON.parse(localStorage.getItem(getDeleteTokenStorageKey(eventId)) || "{}");
+    const token = saved && saved[photoId];
+    if (typeof token === "string") {
+      deleteTokens.set(tokenKey, token);
+      return token;
+    }
+  } catch (error) {
+    console.error("Could not read saved photo deletion permissions.", error);
+  }
+  return "";
+}
+
+function saveDeleteToken(photoId, token, eventId = eventConfig.id) {
+  deleteTokens.set(`${eventId}:${photoId}`, token);
+  try {
+    const saved = JSON.parse(localStorage.getItem(getDeleteTokenStorageKey(eventId)) || "{}");
+    const tokens = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    tokens[photoId] = token;
+    localStorage.setItem(getDeleteTokenStorageKey(eventId), JSON.stringify(tokens));
+    return true;
+  } catch (error) {
+    console.error("Could not save this photo's deletion permission.", error);
+    showToast("The photo is saved, but its delete permission could not be saved here.");
+    return false;
+  }
+}
+
+function clearDeleteToken(photoId, eventId = eventConfig.id) {
+  deleteTokens.delete(`${eventId}:${photoId}`);
+  try {
+    const saved = JSON.parse(localStorage.getItem(getDeleteTokenStorageKey(eventId)) || "{}");
+    if (saved && typeof saved === "object") {
+      delete saved[photoId];
+      localStorage.setItem(getDeleteTokenStorageKey(eventId), JSON.stringify(saved));
+    }
+  } catch (error) {
+    console.error("Could not clear the saved photo deletion permission.", error);
+  }
+}
+
 function getCurrentGuest() {
   try {
     return sessionStorage.getItem(getGuestStorageKey()) || "";
@@ -188,6 +389,7 @@ function getCurrentGuest() {
 function saveCurrentGuest(name, role) {
   currentGuest = name;
   currentProfileRole = role;
+  ensureCurrentGuestId();
   try {
     sessionStorage.setItem(getGuestStorageKey(), name);
     sessionStorage.setItem(getProfileRoleStorageKey(), role);
@@ -250,7 +452,9 @@ function updateEventView() {
   document.querySelector("#join-strip").hidden = !currentGuest;
   document.querySelector("#welcome-name").textContent = currentGuest ? `Welcome, ${currentGuest}.` : "Welcome to the gathering.";
   setAvatarPhoto(document.querySelector("#guest-profile-avatar"), currentGuest || "K", currentProfilePhoto);
-  document.querySelector("#guest-count").textContent = currentGuest ? "You're here" : "Come on in";
+  document.querySelector("#guest-count").textContent = eventGuests.length
+    ? `${eventGuests.length} here`
+    : currentGuest ? "You're here" : "Come on in";
   document.querySelector("#open-camera").disabled = shotsTaken >= MAX_SHOTS || rollFinished;
   document.querySelector("#finish-panel").hidden = !currentGuest || shotsTaken === 0 || rollFinished;
 }
@@ -266,7 +470,241 @@ function updateShotCount() {
 }
 
 function updatePhotoCount() {
-  document.querySelector("#photo-count").textContent = gallery.querySelectorAll(".photo-card").length;
+  const photoCount = gallery.querySelectorAll(".photo-card").length;
+  document.querySelector("#photo-count").textContent = photoCount;
+  document.querySelector("#gallery-empty-state").hidden = photoCount > 0;
+  gallery.classList.toggle("is-empty", photoCount === 0);
+  document.querySelector("#make-collage").disabled = photoCount < 2;
+}
+
+function createPhotoCard(photo) {
+  const card = document.createElement("article");
+  card.className = "photo-card";
+  card.dataset.photoId = photo.id;
+
+  const deleteToken = photo.guestId === currentGuestId ? getDeleteToken(photo.id) : "";
+  if (deleteToken) card.dataset.mine = "true";
+
+  const image = document.createElement("img");
+  image.src = photoServiceUrl("photo", {
+    eventId: eventConfig.id,
+    guestId: photo.guestId,
+    photoId: photo.id,
+  }).toString();
+  image.alt = `A photo taken by ${photo.guestName}`;
+  image.loading = "lazy";
+
+  const select = document.createElement("button");
+  select.className = "photo-select";
+  select.type = "button";
+  select.setAttribute("aria-label", `Select photo by ${photo.guestName} for collage`);
+  select.setAttribute("aria-pressed", "false");
+
+  const caption = document.createElement("div");
+  caption.className = "photo-caption";
+  const avatar = document.createElement("span");
+  avatar.className = "caption-avatar avatar-mina";
+  setAvatarPhoto(avatar, photo.guestName, photo.guestId === currentGuestId ? currentProfilePhoto : "");
+  const byline = document.createElement("span");
+  const owner = document.createElement("strong");
+  owner.textContent = photo.guestName;
+  const time = document.createElement("small");
+  const createdAt = new Date(photo.createdAt);
+  time.textContent = Number.isNaN(createdAt.getTime())
+    ? "just now"
+    : createdAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  byline.append(owner, time);
+  caption.append(avatar, byline);
+  card.append(image, select);
+
+  if (deleteToken) {
+    const remove = document.createElement("button");
+    remove.className = "photo-delete";
+    remove.type = "button";
+    remove.setAttribute("aria-label", "Delete this photo");
+    remove.title = "Delete photo";
+    remove.textContent = "×";
+    card.append(remove);
+  }
+
+  card.append(caption);
+  return card;
+}
+
+function renderEventPhotos(photos) {
+  galleryRevision += 1;
+  const photoIds = new Set(photos.map((photo) => photo.id));
+  for (const id of selectedPhotos) {
+    if (!photoIds.has(id)) selectedPhotos.delete(id);
+  }
+  const cards = photos.map(createPhotoCard);
+  gallery.replaceChildren(document.querySelector("#gallery-empty-state"), ...cards);
+  updatePhotoCount();
+  updateSelection();
+}
+
+function resetEventGallery() {
+  selectedPhotos.clear();
+  renderEventPhotos([]);
+}
+
+async function refreshEventPhotos(notify = true) {
+  if (eventStart().getTime() > Date.now() || photoRefreshInFlight) return;
+  const requestedEventId = eventConfig.id;
+  const requestedGuestId = currentGuest ? ensureCurrentGuestId() : "";
+  const requestedGalleryRevision = galleryRevision;
+  photoRefreshInFlight = true;
+  try {
+    const response = await fetch(photoServiceUrl("photos", {
+      eventId: requestedEventId,
+      guestId: requestedGuestId,
+    }));
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "Shared photos could not be loaded. Check your connection and try again.",
+      ));
+    }
+
+    const result = await response.json();
+    if (
+      !result ||
+      !Array.isArray(result.photos) ||
+      !Number.isInteger(result.shotsTaken) ||
+      result.shotsTaken < 0 ||
+      result.shotsTaken > MAX_SHOTS
+    ) {
+      throw new Error("The shared album returned an invalid response.");
+    }
+    if (eventConfig.id !== requestedEventId || galleryRevision !== requestedGalleryRevision) return;
+
+    renderEventPhotos(result.photos);
+    if (currentGuest && requestedGuestId === currentGuestId) {
+      const wasFinished = rollFinished;
+      shotsTaken = result.shotsTaken;
+      rollFinished = rollFinished || shotsTaken >= MAX_SHOTS;
+      updateShotCount();
+      updateEventView();
+      if (rollFinished && !wasFinished) finishRoll();
+    }
+    photoStorageErrorShown = false;
+  } catch (error) {
+    console.error("Could not load photos from the shared event album.", error);
+    if (notify || !photoStorageErrorShown) showToast(error.message);
+    photoStorageErrorShown = true;
+  } finally {
+    photoRefreshInFlight = false;
+  }
+}
+
+async function refreshEventGuests({ notify = true } = {}) {
+  if (guestRefreshInFlight) return;
+  const requestedEventId = eventConfig.id;
+  guestRefreshInFlight = true;
+  try {
+    const response = await fetch(photoServiceUrl("guests", { eventId: requestedEventId }));
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "The guest list could not be loaded. Check your connection and try again.",
+      ));
+    }
+
+    const result = await response.json();
+    if (
+      !result ||
+      !Array.isArray(result.guests) ||
+      !result.guests.every((guest) =>
+        guest &&
+        typeof guest.id === "string" &&
+        typeof guest.name === "string" &&
+        typeof guest.hasProfilePhoto === "boolean",
+      )
+    ) {
+      throw new Error("The shared guest list returned an invalid response.");
+    }
+    if (eventConfig.id !== requestedEventId) return;
+
+    const newGuests = eventGuestsInitialized
+      ? result.guests.filter((guest) =>
+        !knownGuestIds.has(guest.id) && guest.id !== currentGuestId,
+      )
+      : [];
+    const rosterChanged = result.guests.length !== eventGuests.length ||
+      result.guests.some((guest, index) => {
+        const current = eventGuests[index];
+        return !current ||
+          current.id !== guest.id ||
+          current.name !== guest.name ||
+          current.hasProfilePhoto !== guest.hasProfilePhoto;
+      });
+    for (const guest of result.guests) knownGuestIds.add(guest.id);
+    eventGuests = result.guests;
+    eventGuestsInitialized = true;
+    if (rosterChanged) renderGuestStack(eventGuests);
+    if (notify && newGuests.length) showJoinNotification(newGuests);
+    guestListErrorShown = false;
+  } catch (error) {
+    console.error("Could not load guests for the shared event.", error);
+    if (eventConfig.id !== requestedEventId) return;
+    if (!guestListErrorShown) {
+      showToast(error.message || "The guest list could not be loaded. Please try again.");
+    }
+    guestListErrorShown = true;
+  } finally {
+    guestRefreshInFlight = false;
+  }
+}
+
+async function registerCurrentGuest() {
+  if (!currentGuest || guestRegistrationComplete || guestRegistrationInFlight) return;
+  guestRegistrationInFlight = true;
+  const eventId = eventConfig.id;
+  const guestId = ensureCurrentGuestId();
+  try {
+    const response = await fetch(photoServiceUrl("guests"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId,
+        guestId,
+        guestName: currentGuest,
+        profilePhoto: currentProfilePhoto,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "You could not be added to the guest list. Check your connection and try again.",
+      ));
+    }
+
+    const result = await response.json();
+    if (!result || !result.guest || result.guest.id !== guestId) {
+      throw new Error("The guest service returned an invalid registration.");
+    }
+    if (eventConfig.id !== eventId) return;
+
+    guestRegistrationComplete = true;
+    guestRegistrationErrorShown = false;
+    if (result.cleanupPending && result.message) showToast(result.message);
+    knownGuestIds.add(guestId);
+    const existingIndex = eventGuests.findIndex((guest) => guest.id === guestId);
+    if (existingIndex < 0) eventGuests.unshift(result.guest);
+    else eventGuests[existingIndex] = result.guest;
+    renderGuestStack(eventGuests);
+    void refreshEventGuests({ notify: true });
+  } finally {
+    guestRegistrationInFlight = false;
+  }
+}
+
+function reportGuestRegistrationError(error) {
+  console.error("Could not register this guest for the event.", error);
+  if (!guestRegistrationErrorShown) {
+    showToast(error.message || "You could not be added to the guest list. Please try again.");
+  }
+  guestRegistrationErrorShown = true;
 }
 
 function updateSelection() {
@@ -279,7 +717,7 @@ function updateSelection() {
   renderCollage();
 }
 
-function addPhoto(source) {
+async function addPhoto(source) {
   if (!currentGuest) {
     showProfileStage("guest");
     return;
@@ -288,59 +726,86 @@ function addPhoto(source) {
     showToast("Your camera roll is finished.");
     return;
   }
-  shotsTaken += 1;
-  const id = `mine-${createId()}`;
-  const card = document.createElement("article");
-  card.className = "photo-card";
-  card.dataset.photoId = id;
-  card.dataset.mine = "true";
+  const guestId = ensureCurrentGuestId();
+  const photoId = createId();
+  const deleteToken = createDeleteToken();
+  const eventId = eventConfig.id;
+  const response = await fetch(photoServiceUrl("photos"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      eventId,
+      guestId,
+      guestName: currentGuest,
+      photoId,
+      deleteToken,
+      image: source,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(await getPhotoServiceError(
+      response,
+      "Your photo could not be saved. Check your connection and try again.",
+    ));
+  }
+  const result = await response.json();
+  if (
+    !result ||
+    !result.photo ||
+    !Number.isInteger(result.shotsTaken) ||
+    typeof result.deleteToken !== "string"
+  ) {
+    throw new Error("The shared album returned an invalid save confirmation.");
+  }
 
-  const image = document.createElement("img");
-  image.src = source;
-  image.alt = `A photo taken by ${currentGuest}`;
-  image.loading = "lazy";
-
-  const select = document.createElement("button");
-  select.className = "photo-select";
-  select.type = "button";
-  select.setAttribute("aria-label", `Select your photo for collage`);
-  select.setAttribute("aria-pressed", "false");
-
-  const remove = document.createElement("button");
-  remove.className = "photo-delete";
-  remove.type = "button";
-  remove.setAttribute("aria-label", "Delete this photo");
-  remove.title = "Delete photo";
-  remove.textContent = "×";
-
-  const caption = document.createElement("div");
-  caption.className = "photo-caption";
-  const avatar = document.createElement("span");
-  avatar.className = "caption-avatar avatar-mina";
-  setAvatarPhoto(avatar, currentGuest, currentProfilePhoto);
-  const byline = document.createElement("span");
-  const owner = document.createElement("strong");
-  owner.textContent = currentGuest;
-  const time = document.createElement("small");
-  time.textContent = "just now";
-  byline.append(owner, time);
-  caption.append(avatar, byline);
-
-  card.append(image, select, remove, caption);
-  gallery.prepend(card);
+  saveDeleteToken(result.photo.id, result.deleteToken, eventId);
+  if (eventConfig.id !== eventId) return;
+  shotsTaken = result.shotsTaken;
+  rollFinished = shotsTaken >= MAX_SHOTS;
+  galleryRevision += 1;
+  gallery.prepend(createPhotoCard(result.photo));
   updateShotCount();
   updatePhotoCount();
   showToast("Your moment is in the shared album.");
   if (shotsTaken === MAX_SHOTS) finishRoll();
 }
 
-function deletePhoto(card) {
+async function deletePhoto(card) {
   const id = card.dataset.photoId;
-  selectedPhotos.delete(id);
-  card.remove();
-  updatePhotoCount();
-  updateSelection();
-  showToast("Photo deleted. That camera exposure is still used.");
+  const eventId = eventConfig.id;
+  const deleteToken = getDeleteToken(id);
+  if (!deleteToken) {
+    showToast("This device does not have permission to delete that photo.");
+    return;
+  }
+  try {
+    const response = await fetch(photoServiceUrl("photos"), {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId,
+        guestId: currentGuestId,
+        photoId: id,
+        deleteToken,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(response, "That photo could not be deleted."));
+    }
+    const result = await response.json();
+    selectedPhotos.delete(id);
+    clearDeleteToken(id, eventId);
+    galleryRevision += 1;
+    card.remove();
+    updatePhotoCount();
+    updateSelection();
+    showToast(result.cleanupPending
+      ? result.message
+      : "Photo deleted. That camera exposure is still used.");
+  } catch (error) {
+    console.error("Could not delete the photo from the shared album.", error);
+    showToast(error.message || "That photo could not be deleted. Try again.");
+  }
 }
 
 function stopCamera() {
@@ -600,8 +1065,20 @@ document.querySelector("#invite-entry-form").addEventListener("submit", (event) 
     timeZone: params.get("eventZone") || Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   currentGuest = "";
+  currentGuestId = getCurrentGuestId();
+  deleteTokens.clear();
   currentProfileRole = "guest";
   currentProfilePhoto = "";
+  shotsTaken = 0;
+  rollFinished = false;
+  messages = [];
+  resetEventGallery();
+  resetEventGuestList();
+  document.querySelector("#message-list").replaceChildren();
+  document.querySelector("#guest-message").value = "";
+  document.querySelector("#message-panel").hidden = true;
+  document.querySelector("#message-count").textContent = "0 / 280";
+  document.querySelector("#collage-note").value = "";
   window.history.replaceState(null, "", invite.toString());
   updateEventView();
   showProfileStage("guest");
@@ -637,13 +1114,15 @@ document.querySelector("#setup-form").addEventListener("submit", (event) => {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   currentGuest = "";
+  currentGuestId = getCurrentGuestId();
+  deleteTokens.clear();
   currentProfileRole = "host";
   currentProfilePhoto = "";
   shotsTaken = 0;
   rollFinished = false;
   messages = [];
-  gallery.querySelectorAll('.photo-card[data-mine="true"]').forEach((card) => card.remove());
-  selectedPhotos.clear();
+  resetEventGallery();
+  resetEventGuestList();
   document.querySelector("#message-list").replaceChildren();
   document.querySelector("#guest-message").value = "";
   document.querySelector("#message-panel").hidden = true;
@@ -716,35 +1195,55 @@ document.querySelector("#profile-form").addEventListener("submit", (event) => {
   }
   saveCurrentGuest(name, pendingProfileRole);
   saveCurrentProfilePhoto(pendingProfilePhoto);
+  guestRegistrationComplete = false;
   onboardingScreen.hidden = true;
   document.body.classList.remove("onboarding-open");
   updateEventView();
   updateShotCount();
   showToast(`Welcome, ${name}.`);
+  void refreshEventPhotos();
+  void registerCurrentGuest().catch(reportGuestRegistrationError);
 });
 document.querySelector("#change-name").addEventListener("click", () => {
   showProfileStage(currentProfileRole, currentGuest, currentProfilePhoto, !currentProfilePhoto);
 });
 
 document.querySelector("#open-camera").addEventListener("click", openCamera);
+document.querySelector("#start-capturing").addEventListener("click", openCamera);
 document.querySelector("#close-camera").addEventListener("click", () => cameraDialog.close());
 cameraDialog.addEventListener("close", stopCamera);
-captureButton.addEventListener("click", () => {
+captureButton.addEventListener("click", async () => {
   if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
     document.querySelector("#camera-message").textContent = "Your camera is still getting ready. Hold on a moment and try again.";
     return;
   }
   const canvas = document.createElement("canvas");
-  canvas.width = cameraVideo.videoWidth;
-  canvas.height = cameraVideo.videoHeight;
+  const scale = Math.min(
+    1,
+    MAX_CAPTURE_DIMENSION / Math.max(cameraVideo.videoWidth, cameraVideo.videoHeight),
+  );
+  canvas.width = Math.round(cameraVideo.videoWidth * scale);
+  canvas.height = Math.round(cameraVideo.videoHeight * scale);
   const context = canvas.getContext("2d");
   if (!context) {
     showToast("This camera could not capture a photo. Please try again.");
     return;
   }
-  context.drawImage(cameraVideo, 0, 0);
-  addPhoto(canvas.toDataURL("image/jpeg", 0.9));
-  cameraDialog.close();
+  context.drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+  captureButton.disabled = true;
+  document.querySelector("#camera-message").textContent = "Saving your moment to the shared album…";
+  try {
+    await addPhoto(canvas.toDataURL("image/jpeg", 0.82));
+    cameraDialog.close();
+  } catch (error) {
+    console.error("Could not save the camera photo to the shared album.", error);
+    showToast(error instanceof TypeError
+      ? "Your photo could not be saved. Check your connection and try again."
+      : error.message || "Your photo could not be saved. Please try again.");
+    document.querySelector("#camera-message").textContent = "Your photo wasn't saved. Check your connection and try again.";
+    captureButton.disabled = false;
+    void refreshEventPhotos(false);
+  }
 });
 
 document.querySelector("#finish-roll").addEventListener("click", finishRoll);
@@ -817,4 +1316,17 @@ updateEventView();
 updateShotCount();
 updatePhotoCount();
 beginOnboarding();
-window.setInterval(updateEventView, 15000);
+ensureCurrentGuestId();
+void refreshEventPhotos();
+void refreshEventGuests({ notify: false });
+if (currentGuest) void registerCurrentGuest().catch(reportGuestRegistrationError);
+window.setInterval(() => {
+  updateEventView();
+  if (document.visibilityState === "visible") {
+    void refreshEventPhotos(false);
+    void refreshEventGuests();
+    if (currentGuest && !guestRegistrationComplete) {
+      void registerCurrentGuest().catch(reportGuestRegistrationError);
+    }
+  }
+}, 12000);

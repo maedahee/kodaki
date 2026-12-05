@@ -107,9 +107,7 @@
               <div class="host-avatar" id="host-initial" aria-hidden="true">M</div>
               <div><span class="host-caption">YOUR HOST</span><strong id="host-name">Mina Chen</strong></div>
               <span class="host-divider"></span>
-              <div class="guest-stack" aria-label="Guests at this gathering">
-                <span class="guest-avatar guest-a">J</span><span class="guest-avatar guest-b">A</span><span class="guest-avatar guest-c">L</span><span class="guest-more">+</span>
-              </div>
+              <div class="guest-stack" role="list" aria-label="No guests have joined"></div>
               <span class="guest-count" id="guest-count">Come on in</span>
             </div>
           </div>
@@ -174,7 +172,7 @@
             <p class="section-subtitle">A shared album from everyone who was there.</p>
           </div>
           <div class="gallery-tools">
-            <span class="photo-total"><span class="live-dot"></span><span id="photo-count">5</span> photos</span>
+            <span class="photo-total"><span class="live-dot"></span><span id="photo-count">0</span> photos</span>
             <button class="button button-soft" id="make-collage" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>
               Make a collage <span class="button-count" id="selected-count">0</span>
@@ -182,32 +180,13 @@
           </div>
         </div>
 
-        <section class="gallery-grid" id="gallery" aria-label="Shared event photos">
-          <article class="photo-card photo-card-large" data-photo-id="1">
-            <img src="https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Friends celebrating together outdoors" loading="lazy">
-            <button class="photo-select" type="button" aria-label="Select photo by Jules for collage" aria-pressed="false"></button>
-            <div class="photo-caption"><span class="caption-avatar avatar-jules">J</span><span><strong>Jules</strong><small>4:12 pm</small></span><span class="photo-heart">♡</span></div>
-          </article>
-          <article class="photo-card photo-card-tall" data-photo-id="2">
-            <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="A table filled with a shared meal" loading="lazy">
-            <button class="photo-select" type="button" aria-label="Select photo by Alex for collage" aria-pressed="false"></button>
-            <div class="photo-caption"><span class="caption-avatar avatar-alex">A</span><span><strong>Alex</strong><small>4:28 pm</small></span><span class="photo-heart">♡</span></div>
-          </article>
-          <article class="photo-card" data-photo-id="3">
-            <img src="https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Sun shining through a garden" loading="lazy">
-            <button class="photo-select" type="button" aria-label="Select photo by Mina for collage" aria-pressed="false"></button>
-            <div class="photo-caption"><span class="caption-avatar avatar-mina">M</span><span><strong>Mina</strong><small>4:46 pm</small></span><span class="photo-heart">♡</span></div>
-          </article>
-          <article class="photo-card" data-photo-id="4">
-            <img src="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&amp;fit=crop&amp;w=850&amp;q=85" alt="Soft evening light over a meadow" loading="lazy">
-            <button class="photo-select" type="button" aria-label="Select photo by Theo for collage" aria-pressed="false"></button>
-            <div class="photo-caption"><span class="caption-avatar avatar-theo">T</span><span><strong>Theo</strong><small>5:03 pm</small></span><span class="photo-heart">♡</span></div>
-          </article>
-          <article class="photo-card photo-card-large photo-card-last" data-photo-id="5">
-            <img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="A peaceful walk through a green landscape" loading="lazy">
-            <button class="photo-select" type="button" aria-label="Select photo by Nia for collage" aria-pressed="false"></button>
-            <div class="photo-caption"><span class="caption-avatar avatar-nia">N</span><span><strong>Nia</strong><small>5:21 pm</small></span><span class="photo-heart">♡</span></div>
-          </article>
+        <section class="gallery-grid is-empty" id="gallery" aria-label="Shared event photos">
+          <div class="gallery-empty-state" id="gallery-empty-state">
+            <span class="gallery-empty-icon" aria-hidden="true">✳</span>
+            <h3>Start capturing memories</h3>
+            <p>Your event album will fill with photos from you and your guests.</p>
+            <button class="button button-dark" id="start-capturing" type="button">Take the first photo</button>
+          </div>
         </section>
         <div class="gallery-footer"><span class="footer-flower">✳</span> The best photos are the ones you almost missed.</div>
       </div>
@@ -215,6 +194,7 @@
 
     <footer class="site-footer"><a class="wordmark footer-mark" href="#"><span class="wordmark-icon" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 44 44" focusable="false"><circle class="brand-mark-outline" cx="22" cy="22" r="18.5"/><circle class="brand-mark-o" cx="15" cy="23" r="7"/><circle class="brand-mark-iris" cx="15" cy="23" r="3.3"/><path class="brand-mark-k" d="M26 15v16m0-8 9-8m-9 8 9 8"/><path class="brand-mark-flash" d="m36.5 5.5.9 2.5 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></span> kodaki</a><span>Made for being here.</span><span class="footer-host" id="footer-host">A little album hosted by Mina</span></footer>
 
+    <div class="join-notification" id="join-notification" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <dialog class="camera-dialog" id="camera-dialog" aria-labelledby="camera-dialog-title">
