@@ -25,7 +25,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 .topbar { height: 76px; padding: 0 max(calc((100vw - 1200px) / 2), 6.4vw); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(98, 91, 73, .13); }
 .wordmark { display: inline-flex; gap: 9px; align-items: center; font-weight: 700; font-size: 16px; letter-spacing: -.6px; }
-.wordmark-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--white); background: var(--olive-dark); font-family: var(--display); font-size: 19px; font-style: italic; font-weight: 500; }
+.wordmark-icon { width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; color: var(--white); background: var(--olive-dark); transition: transform .25s ease; }
+.brand-mark { display: block; width: 100%; height: 100%; overflow: visible; }
+.brand-mark-outline, .brand-mark-o, .brand-mark-iris, .brand-mark-k { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.brand-mark-outline { stroke: rgba(255, 253, 248, .28); stroke-width: .8; }
+.brand-mark-o, .brand-mark-k { stroke: #fffdf8; stroke-width: 1.8; }
+.brand-mark-iris { stroke: #e7c596; stroke-width: 1.3; }
+.brand-mark-flash { fill: #e7c596; }
+.wordmark:hover .wordmark-icon { transform: rotate(-7deg); }
 .topbar-note { display: flex; align-items: center; gap: 9px; color: var(--ink-soft); font-size: 12px; }
 .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #8d9874; box-shadow: 0 0 0 3px rgba(141, 152, 116, .14); }
 .text-button { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 9px 0 9px 12px; background: transparent; color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -121,7 +128,7 @@ h1 em, h2 em { color: var(--clay); font-weight: 500; }
 .gallery-footer { display: flex; justify-content: center; align-items: center; gap: 9px; padding: 29px 0 54px; color: var(--ink-soft); font-family: var(--display); font-size: 13px; font-style: italic; }
 .footer-flower { color: var(--clay); font-family: var(--body); font-size: 16px; font-style: normal; }
 .site-footer { display: flex; align-items: center; justify-content: space-between; min-height: 75px; padding: 0 max(calc((100vw - 1200px) / 2), 6.4vw); border-top: 1px solid rgba(98, 91, 73, .13); color: var(--ink-soft); font-size: 10px; }
-.footer-mark { color: var(--ink); font-size: 13px; }.footer-mark .wordmark-icon { width: 25px; height: 25px; font-size: 16px; }
+.footer-mark { color: var(--ink); font-size: 13px; }.footer-mark .wordmark-icon { width: 29px; height: 29px; }
 
 .toast { position: fixed; z-index: 10; bottom: 24px; left: 50%; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 4px; background: var(--olive-dark); color: white; font-size: 12px; opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: opacity .2s ease, transform .2s ease; }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
@@ -186,7 +193,7 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 @media (max-width: 540px) {
   .topbar { height: 59px; padding: 0 18px; }
   .wordmark { gap: 7px; font-size: 14px; }
-  .wordmark-icon { width: 27px; height: 27px; font-size: 17px; }
+  .wordmark-icon { width: 31px; height: 31px; }
   .topbar-note { gap: 6px; font-size: 9px; }
   .topbar-note .live-dot { width: 6px; height: 6px; }
   .text-button { gap: 5px; font-size: 10px; }
@@ -250,7 +257,6 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 
 [hidden] { display: none !important; }
 .topbar-actions { display: flex; align-items: center; gap: 18px; }
-.wordmark-icon { font-family: var(--body); font-size: 9px; font-style: normal; font-weight: 700; letter-spacing: -.5px; }
 .event-lock { max-width: 650px; min-height: min(660px, calc(100vh - 150px)); margin: 0 auto; padding: 100px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .lock-flower { margin-bottom: 20px; color: var(--clay); font-size: 29px; }
 .event-lock h1 { margin: 18px 0 14px; white-space: pre-line; font-family: var(--display); font-size: clamp(36px, 6vw, 55px); font-weight: 500; line-height: 1.1; }
