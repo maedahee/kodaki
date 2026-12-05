@@ -517,10 +517,10 @@ function updateCoverView() {
 
 function updateEventView() {
   updateCoverView();
-  renderStickerBackdrop();
   const locked = eventStart().getTime() > Date.now();
   document.querySelector("#event-lock").hidden = !locked;
   document.querySelector("#event-content").hidden = locked;
+  renderStickerBackdrop();
   if (locked) {
     document.querySelector("#lock-title").textContent = `${eventConfig.title}\nhasn't started yet.`;
     document.querySelector("#lock-description").textContent = "The camera opens when the event begins. Come back then to leave your little memories.";
@@ -564,24 +564,56 @@ function updatePhotoCount() {
 }
 
 function renderStickerBackdrop() {
-  const layers = [
-    document.querySelector("#lock-sticker-layer"),
-    document.querySelector("#hero-sticker-layer"),
-  ].filter(Boolean);
-  const visibleStickers = eventStickers.slice(0, 8);
+  const lockLayer = document.querySelector("#lock-sticker-layer");
+  const wallpaperLayer = document.querySelector("#event-wallpaper-layer");
+  const waiting = eventStart().getTime() > Date.now();
+  const hasStickers = eventStickers.length > 0;
+  const titleKey = `${waiting}:${eventStickers.slice(0, 8).map((sticker) => sticker.id).join(",")}`;
 
-  for (const layer of layers) {
-    layer.replaceChildren();
-    layer.hidden = visibleStickers.length === 0;
-    visibleStickers.forEach((sticker, index) => {
-      const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
-      if (!option) return;
-      const badge = document.createElement("span");
-      badge.className = "title-event-sticker";
-      badge.dataset.slot = String(index);
-      badge.textContent = option.emoji;
-      layer.append(badge);
-    });
+  if (lockLayer.dataset.renderKey !== titleKey) {
+    lockLayer.replaceChildren();
+    lockLayer.hidden = !waiting || !hasStickers;
+    if (waiting && hasStickers) {
+      eventStickers.slice(0, 8).forEach((sticker, index) => {
+        const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
+        if (!option) return;
+        const badge = document.createElement("span");
+        badge.className = "title-event-sticker";
+        badge.dataset.slot = String(index);
+        badge.textContent = option.emoji;
+        lockLayer.append(badge);
+      });
+    }
+    lockLayer.dataset.renderKey = titleKey;
+  }
+
+  const showWallpaper = !waiting && hasStickers;
+  document.body.classList.toggle("is-event-wallpaper", showWallpaper);
+  wallpaperLayer.hidden = !showWallpaper;
+  const wallpaperKey = showWallpaper
+    ? `${eventStickers.map((sticker) => sticker.id).join(",")}:${window.innerWidth}x${window.innerHeight}`
+    : "off";
+  if (wallpaperLayer.dataset.renderKey === wallpaperKey) return;
+  wallpaperLayer.replaceChildren();
+  wallpaperLayer.dataset.renderKey = wallpaperKey;
+  if (!showWallpaper) return;
+
+  const cellWidth = 92;
+  const cellHeight = 88;
+  const columns = Math.max(1, Math.ceil(wallpaperLayer.clientWidth / cellWidth));
+  const rows = Math.max(1, Math.ceil(wallpaperLayer.clientHeight / cellHeight));
+  wallpaperLayer.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  const count = Math.min(columns * rows, 600);
+  for (let index = 0; index < count; index += 1) {
+    const sticker = eventStickers[index % eventStickers.length];
+    const option = STICKER_CHOICES.find((choice) => choice.id === sticker.stickerId);
+    if (!option) continue;
+    const icon = document.createElement("span");
+    icon.className = "wallpaper-sticker";
+    icon.textContent = option.emoji;
+    icon.style.fontSize = `${22 + (index % 3) * 5}px`;
+    icon.style.transform = `translateY(${(index % 2 ? 9 : -7)}px) rotate(${(index % 5 - 2) * 8}deg)`;
+    wallpaperLayer.append(icon);
   }
 }
 
@@ -618,7 +650,7 @@ function renderStickerBoard() {
   status.textContent = alreadyPosted
     ? "Your postcard is up for today. Come back tomorrow for another!"
     : guestRegistrationComplete
-      ? "Pick one little hello for today — it will circle the event title."
+      ? "Pick one little hello for today — it will join the title and wallpaper."
       : "Getting your postcard ready…";
 }
 
@@ -1821,6 +1853,7 @@ document.querySelector("#make-collage").addEventListener("click", () => {
 document.querySelector("#close-collage").addEventListener("click", () => collageDialog.close());
 document.querySelector("#collage-note").addEventListener("input", renderCollage);
 document.querySelector("#save-collage").addEventListener("click", () => { void saveCollageJpeg(); });
+window.addEventListener("resize", renderStickerBackdrop);
 
 document.querySelectorAll('input[name="when"]').forEach((radio) => {
   if (radio.value === "today") radio.addEventListener("change", () => { document.querySelector("#event-date").value = todayISO; });
