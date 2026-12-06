@@ -154,7 +154,7 @@ h1 em, h2 em { color: var(--clay); font-weight: 500; }
 .photo-card:hover img { transform: scale(1.035); }
 .photo-card::after { position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(33, 33, 29, .55)); content: ""; pointer-events: none; }
 .photo-select { position: absolute; z-index: 2; top: 12px; right: 12px; width: 25px; height: 25px; padding: 0; border: 1px solid rgba(255, 253, 248, .86); border-radius: 50%; background: rgba(58, 59, 49, .15); opacity: 0; cursor: pointer; transition: opacity .2s ease, background .2s ease; }
-.photo-download { position: absolute; z-index: 2; top: 12px; right: 46px; display: grid; width: 25px; height: 25px; place-items: center; padding: 0; border: 1px solid rgba(255, 253, 248, .86); border-radius: 50%; background: rgba(58, 59, 49, .42); color: white; opacity: 0; cursor: pointer; transition: opacity .2s ease, background .2s ease; }
+.photo-download { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: grid; width: 25px; height: 25px; place-items: center; padding: 0; border: 1px solid rgba(255, 253, 248, .86); border-radius: 50%; background: rgba(58, 59, 49, .55); color: white; opacity: 0; cursor: pointer; transition: opacity .2s ease, background .2s ease; }
 .photo-download svg { width: 14px; height: 14px; }
 .photo-download:disabled { cursor: wait; }
 .photo-card:hover .photo-download, .photo-download:focus-visible, .collage-mode .photo-download { opacity: 1; }
@@ -162,7 +162,7 @@ h1 em, h2 em { color: var(--clay); font-weight: 500; }
 .photo-select[aria-pressed="true"] { border-color: var(--olive-dark); background: var(--olive-dark); }
 .photo-select[aria-pressed="true"]::after { position: absolute; top: 5px; left: 8px; width: 6px; height: 10px; border: solid white; border-width: 0 1.5px 1.5px 0; content: ""; transform: rotate(45deg); }
 .photo-card.is-selected img { filter: brightness(.83); }
-.photo-caption { position: absolute; z-index: 1; right: 12px; bottom: 11px; left: 12px; display: flex; align-items: center; gap: 8px; color: white; }
+.photo-caption { position: absolute; z-index: 1; right: 46px; bottom: 11px; left: 12px; display: flex; align-items: center; gap: 8px; color: white; }
 .caption-avatar { width: 25px; height: 25px; color: var(--ink); font-size: 9px; }
 .avatar-mina { background: #d6a99b; }
 .photo-caption strong, .photo-caption small { display: block; }
@@ -302,7 +302,7 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
 @media (max-width: 365px) {
   .topbar-note { display: none; }
   .hero-copy h1 { font-size: 45px; }
-  .photo-caption { right: 7px; bottom: 7px; left: 7px; gap: 5px; }
+  .photo-caption { right: 40px; bottom: 7px; left: 7px; gap: 5px; }
   .caption-avatar { width: 21px; height: 21px; }
   .photo-caption strong { font-size: 9px; }
   .photo-caption small { font-size: 7px; }
@@ -398,7 +398,7 @@ dialog::backdrop { background: rgba(43, 42, 36, .55); backdrop-filter: blur(3px)
   .message-panel { margin-bottom: 38px; padding: 16px; }
   .message-heading h2 { font-size: 22px; }
   .photo-delete { opacity: 1; top: 8px; left: 8px; width: 25px; height: 25px; }
-  .photo-download { top: 8px; right: 40px; width: 25px; height: 25px; }
+  .photo-download { right: 8px; bottom: 8px; width: 25px; height: 25px; }
   .photo-card[data-mine="true"] .photo-select { top: 8px; right: 8px; }
   .setup-dialog, .invite-dialog { padding: 19px; }
   .setup-dialog h2, .invite-dialog h2 { font-size: 23px; }
