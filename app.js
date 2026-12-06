@@ -678,6 +678,19 @@ function createPhotoCard(photo) {
   select.setAttribute("aria-label", `Select photo by ${photo.guestName} for collage`);
   select.setAttribute("aria-pressed", "false");
 
+  const download = document.createElement("button");
+  download.className = "photo-download";
+  download.type = "button";
+  download.setAttribute("aria-label", `Download photo by ${photo.guestName} as JPEG`);
+  download.title = "Download JPEG";
+  const downloadIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  downloadIcon.setAttribute("viewBox", "0 0 24 24");
+  downloadIcon.setAttribute("aria-hidden", "true");
+  const downloadPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  downloadPath.setAttribute("d", "M12 3v12m0 0 4-4m-4 4-4-4M5 19h14");
+  downloadIcon.append(downloadPath);
+  download.append(downloadIcon);
+
   const caption = document.createElement("div");
   caption.className = "photo-caption";
   const avatar = document.createElement("span");
@@ -693,7 +706,7 @@ function createPhotoCard(photo) {
     : createdAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   byline.append(owner, time);
   caption.append(avatar, byline);
-  card.append(image, select);
+  card.append(image, select, download);
 
   if (deleteToken) {
     const remove = document.createElement("button");
@@ -707,6 +720,52 @@ function createPhotoCard(photo) {
 
   card.append(caption);
   return card;
+}
+
+async function downloadPhotoJpeg(card, button) {
+  const image = card.querySelector("img");
+  if (!image || !image.src) {
+    showToast("This photo is not available to download.");
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    const response = await fetch(image.src);
+    if (!response.ok) {
+      throw new Error(await getPhotoServiceError(
+        response,
+        "This photo could not be downloaded. Please try again.",
+      ));
+    }
+
+    const blob = await response.blob();
+    const contentType = blob.type.split(";")[0].trim().toLowerCase();
+    const signature = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+    if (
+      !blob.size ||
+      contentType !== "image/jpeg" ||
+      signature[0] !== 0xff ||
+      signature[1] !== 0xd8 ||
+      signature[2] !== 0xff
+    ) {
+      throw new Error("The photo is not available as a valid JPEG.");
+    }
+
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const photoSuffix = card.dataset.photoId.replace(/[^a-z0-9]/gi, "").slice(0, 8) || "memory";
+    link.href = downloadUrl;
+    link.download = `kodaki-photo-${eventLocalDay()}-${photoSuffix}.jpg`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    showToast("Photo downloaded as a JPEG.");
+  } catch (error) {
+    console.error("Could not download the event photo as a JPEG.", error);
+    showToast(error.message || "This photo could not be downloaded. Please try again.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderEventPhotos(photos) {
@@ -1819,6 +1878,11 @@ document.querySelector("#message-form").addEventListener("submit", (event) => {
 });
 
 gallery.addEventListener("click", (event) => {
+  const downloadButton = event.target.closest(".photo-download");
+  if (downloadButton) {
+    void downloadPhotoJpeg(downloadButton.closest(".photo-card"), downloadButton);
+    return;
+  }
   const deleteButton = event.target.closest(".photo-delete");
   if (deleteButton) {
     deletePhoto(deleteButton.closest(".photo-card"));
